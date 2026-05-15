@@ -149,3 +149,4 @@ Important:
 - Do not expose real API keys, OAuth secrets, supplier passwords, or tokens in source control.
 - Do not run live Cin7 updates or supplier ordering actions on a new machine until setup has been verified.
 - Treat Playwright session folders and Gmail token files as sensitive local machine state.
+# reports_app
