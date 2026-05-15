@@ -1,0 +1,64 @@
+<div id="confirm-modal" class="confirm-modal" hidden>
+  <div class="confirm-card" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
+    <p class="eyebrow">Review Required</p>
+    <h2 id="confirm-title">Confirm Live Action</h2>
+    <p id="confirm-message" class="panel-copy"></p>
+    <label class="confirm-check">
+      <input id="confirm-checkbox" type="checkbox">
+      <span>I reviewed the details and want to continue.</span>
+    </label>
+    <div class="action-row">
+      <button id="confirm-continue" type="button" disabled>Continue</button>
+      <button id="confirm-cancel" type="button" class="button-secondary">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  (() => {
+    document.querySelectorAll('[data-copy-target]').forEach((button) => {
+      button.addEventListener('click', async () => {
+        const target = document.querySelector(button.dataset.copyTarget);
+        if (!target) return;
+        await navigator.clipboard.writeText(target.value || target.textContent || '');
+        const original = button.textContent;
+        button.textContent = 'Copied';
+        setTimeout(() => { button.textContent = original; }, 1400);
+      });
+    });
+
+    const modal = document.getElementById('confirm-modal');
+    if (!modal) return;
+    const message = document.getElementById('confirm-message');
+    const checkbox = document.getElementById('confirm-checkbox');
+    const continueButton = document.getElementById('confirm-continue');
+    const cancelButton = document.getElementById('confirm-cancel');
+    let pendingForm = null;
+
+    document.querySelectorAll('form[data-confirm-message]').forEach((form) => {
+      form.addEventListener('submit', (event) => {
+        if (form.dataset.confirmed === 'true') return;
+        event.preventDefault();
+        pendingForm = form;
+        checkbox.checked = false;
+        continueButton.disabled = true;
+        message.textContent = form.dataset.confirmMessage;
+        modal.hidden = false;
+      });
+    });
+
+    checkbox.addEventListener('change', () => {
+      continueButton.disabled = !checkbox.checked;
+    });
+    cancelButton.addEventListener('click', () => {
+      modal.hidden = true;
+      pendingForm = null;
+    });
+    continueButton.addEventListener('click', () => {
+      if (!pendingForm || !checkbox.checked) return;
+      pendingForm.dataset.confirmed = 'true';
+      modal.hidden = true;
+      pendingForm.submit();
+    });
+  })();
+</script>

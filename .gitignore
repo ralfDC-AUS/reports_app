@@ -1,0 +1,58 @@
+# Environment and virtualenv
+.env
+.env.*
+!.env.example
+.venv/
+
+# Python cache and tooling
+__pycache__/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.pyc
+*.pyo
+*.pyd
+
+# Flask / local app state
+instance/
+logs/
+*.log
+
+# Local databases
+*.db
+*.db-*
+*.sqlite
+*.sqlite3
+data/*.db
+data/*.sqlite*
+
+# Secrets and local config
+data/settings.json
+data/gmail_token.json
+data/gmail_oauth_state.json
+credentials.json
+client_secret*.json
+token.json
+
+# Generated outputs and frequently changing operational artifacts
+generated/
+data/run_history.json
+data/playwright_logs/
+data/playwright_control/
+data/playwright_sessions/
+
+# Browser / Playwright caches
+playwright-report/
+test-results/
+.playwright/
+ms-playwright/
+
+# Temporary operational scripts
+tmp_cin7_*.py
+
+# Backup files
+*.bak
+*.backup
+
+# macOS
+.DS_Store

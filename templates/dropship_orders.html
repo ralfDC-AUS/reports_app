@@ -1,0 +1,527 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Calvista and Claredale Dropship Orders</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+  </head>
+  <body>
+    <main class="shell wide-shell">
+      <div id="dropship-sync-progress-overlay" class="progress-overlay" hidden>
+        <div class="progress-card">
+          <p class="eyebrow">Processing</p>
+          <h2>Syncing Cin7 Dropship Orders</h2>
+          <div class="progress-bar-shell">
+            <div id="dropship-sync-progress-bar" class="progress-bar-fill"></div>
+          </div>
+          <p id="dropship-sync-progress-label" class="panel-copy progress-copy">Starting process...</p>
+          <p id="dropship-sync-progress-timer" class="panel-copy progress-copy">Elapsed: 0.0s</p>
+          <ul id="dropship-sync-progress-steps" class="flat-list progress-steps"></ul>
+        </div>
+      </div>
+
+      <div class="topbar">
+        <a class="secondary-link" href="{{ url_for('dashboard') }}">Back to Main Menu</a>
+      </div>
+
+      {% if success_message %}
+        <section class="panel success-panel" id="dropship-success-panel" data-auto-dismiss-success="true">
+          <h2>Updated</h2>
+          <p class="panel-copy success-copy">{{ success_message }}</p>
+        </section>
+      {% endif %}
+
+      {% if sync_result %}
+        <section class="panel success-panel">
+          <div class="panel-heading">
+            <div>
+              <p class="eyebrow">Queue Complete</p>
+              <h2>Dropship email queue rebuilt.</h2>
+            </div>
+            <form action="{{ url_for('dropship_orders_sync') }}" method="post" data-dropship-sync-form="true">
+              <button type="submit">Build Again</button>
+            </form>
+          </div>
+
+          <div class="stats">
+            <div class="stat-card"><span class="stat-label">Synced At</span><strong>{{ sync_result.synced_at_display or sync_result.synced_at }}</strong></div>
+            <div class="stat-card"><span class="stat-label">Orders Found</span><strong>{{ sync_result.order_count }}</strong></div>
+            <div class="stat-card"><span class="stat-label">Supplier Drafts</span><strong>{{ sync_result.supplier_draft_count }}</strong></div>
+          </div>
+        </section>
+      {% endif %}
+
+      {% if orders %}
+        <section class="panel">
+          <div class="panel-heading">
+            <div>
+              <p class="eyebrow">Pending Orders</p>
+              <h2>Review Pending Supplier Drafts</h2>
+            </div>
+            <form action="{{ url_for('dropship_orders_prepare_drafts') }}" method="post">
+              <button type="submit">Prepare Supplier Emails</button>
+            </form>
+          </div>
+
+          {% for order in orders %}
+            <article class="guide-card">
+              <p class="guide-title">{{ order.reference }}</p>
+              <p class="guide-copy">{{ order.customer }}</p>
+              <div class="stats compact-stats">
+                <div class="stat-card"><span class="stat-label">Status</span><strong>{{ order.status }}</strong></div>
+                <div class="stat-card"><span class="stat-label">Stage</span><strong>{{ order.stage }}</strong></div>
+                <div class="stat-card"><span class="stat-label">Supplier Drafts</span><strong>{{ order.supplier_matches|length }}</strong></div>
+              </div>
+
+              {% for supplier_match in order.supplier_matches %}
+                <div class="table-wrap">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Supplier</th>
+                        <th>Recipient</th>
+                        <th>Stock</th>
+                        <th>Product</th>
+                        <th>Part / Item Code</th>
+                        <th>Barcode</th>
+                        <th>QTY</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {% for item in supplier_match["items"] %}
+                        <tr>
+                          <td>{{ supplier_match.supplier_name }}</td>
+                          <td>{{ supplier_match.recipient_email }}</td>
+                          <td>
+                            {% if item.supplier_has_stock %}
+                              <span class="stock-badge stock-badge-ok">✓ In stock ({{ item.supplier_stock_qty }})</span>
+                            {% else %}
+                              <span class="stock-badge stock-badge-warn">No stock in latest Warehouse SOH Update</span>
+                            {% endif %}
+                          </td>
+                          <td>{{ item.name }}</td>
+                          <td>{{ item.part_no }}</td>
+                          <td>{{ item.barcode }}</td>
+                          <td>{{ item.qty }}</td>
+                        </tr>
+                      {% endfor %}
+                    </tbody>
+                  </table>
+                </div>
+              {% endfor %}
+            </article>
+          {% endfor %}
+        </section>
+      {% endif %}
+
+      {% if draft_result %}
+        <section class="panel success-panel">
+          <div class="panel-heading">
+            <div>
+              <p class="eyebrow">Drafts Ready</p>
+              <h2>Supplier emails are ready.</h2>
+            </div>
+            <p class="panel-copy">
+              {% if gmail_connected %}
+                Create Gmail drafts or send these supplier emails directly from the app.
+              {% else %}
+                Connect Gmail first so the prepared supplier emails can be drafted or sent in-app.
+              {% endif %}
+            </p>
+          </div>
+
+          <div class="stats">
+            <div class="stat-card"><span class="stat-label">Drafts Prepared</span><strong>{{ draft_result.draft_count }}</strong></div>
+            <div class="stat-card"><span class="stat-label">Subject</span><strong>{{ dropship_subject }}</strong></div>
+          </div>
+        </section>
+      {% endif %}
+
+      {% if drafts %}
+        <section class="panel">
+          <div class="panel-heading">
+            <div>
+              <p class="eyebrow">Prepared Drafts</p>
+              <h2>Prepared Supplier Emails</h2>
+            </div>
+            <p class="panel-copy">
+              {{ drafts|length }} prepared email{{ '' if drafts|length == 1 else 's' }} ready.
+            </p>
+          </div>
+
+          <div style="margin-top: 20px;">
+              <p class="panel-copy">
+                {% if gmail_connected %}
+                  Tick multiple emails to send them in one go, or use the per-email buttons when you want more control.
+                {% else %}
+                  Connect Gmail first so these prepared emails can be drafted or sent from the app.
+                {% endif %}
+              </p>
+
+              {% if gmail_connected %}
+                <form action="{{ url_for('dropship_orders_send_selected') }}" method="post" class="form-grid single-column-form" style="margin: 16px 0 24px;">
+                  <div class="field field-wide actions">
+                    <button type="submit">Send Selected Emails</button>
+                  </div>
+
+                  {% for draft in drafts %}
+                    <details class="guide-card collapsible-panel preview-panel" style="margin-top: 16px;">
+                      <summary class="draft-summary">
+                        <div class="draft-summary-main">
+                          <label class="guide-title draft-summary-title">
+                            <input type="checkbox" name="supplier_keys" value="{{ draft.supplier_key }}" onclick="event.stopPropagation();">
+                            <span>{{ draft.reference }} | {{ draft.supplier_name }}</span>
+                          </label>
+                          <p class="draft-summary-meta">
+                            To: {{ draft.recipient_email }} ·
+                            {{ draft.customer_name or 'Customer not found' }} ·
+                            {{ draft.customer_address or 'Address not available' }} ·
+                            {{ draft.product_count or (draft["items"]|length) }} product{{ '' if (draft.product_count or (draft["items"]|length)) == 1 else 's' }}
+                          </p>
+                          {% set ns = namespace(all_in_stock=true, has_any=false) %}
+                          {% for item in draft["items"] %}
+                            {% if item.supplier_has_stock %}{% set ns.has_any = true %}{% else %}{% set ns.all_in_stock = false %}{% endif %}
+                          {% endfor %}
+                          <p class="draft-summary-meta">
+                            {% if ns.all_in_stock and ns.has_any %}
+                              <span class="stock-badge stock-badge-ok">✓ Supplier stock available for all items</span>
+                            {% else %}
+                              <span class="stock-badge stock-badge-warn">Warning: one or more items show no stock in the latest Warehouse SOH Update</span>
+                            {% endif %}
+                          </p>
+                        </div>
+                        <div class="draft-summary-actions">
+                          <button class="button-secondary" type="submit" formaction="{{ url_for('dropship_orders_create_gmail_draft') }}" formmethod="post" name="supplier_key" value="{{ draft.supplier_key }}">Create Gmail Draft</button>
+                          <button type="submit" formaction="{{ url_for('dropship_orders_send_email') }}" formmethod="post" name="supplier_key" value="{{ draft.supplier_key }}">Send Now</button>
+                        </div>
+                      </summary>
+                      <div class="table-wrap">
+                        <table>
+                          <thead>
+                            <tr>
+                              <th>Subject</th>
+                              <th>Email Body Preview</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            <tr>
+                              <td>{{ draft.subject }}</td>
+                              <td>
+                                <pre class="email-preview">{{ draft.body }}</pre>
+                                <div class="compact-stack" style="margin-top: 12px;">
+                                  {% for item in draft["items"] %}
+                                    <div>
+                                      {% if item.supplier_has_stock %}
+                                        <span class="stock-badge stock-badge-ok">{{ item.name }}: {{ item.supplier_stock_qty }} in stock</span>
+                                      {% else %}
+                                        <span class="stock-badge stock-badge-warn">{{ item.name }}: no supplier stock shown</span>
+                                      {% endif %}
+                                    </div>
+                                  {% endfor %}
+                                </div>
+                              </td>
+                            </tr>
+                          </tbody>
+                        </table>
+                      </div>
+                    </details>
+                  {% endfor %}
+                </form>
+              {% else %}
+                {% for draft in drafts %}
+                  <details class="guide-card collapsible-panel preview-panel" style="margin-top: 16px;">
+                    <summary class="draft-summary">
+                      <div class="draft-summary-main">
+                        <p class="guide-title">{{ draft.reference }} | {{ draft.supplier_name }}</p>
+                        <p class="draft-summary-meta">
+                          To: {{ draft.recipient_email }} ·
+                          {{ draft.customer_name or 'Customer not found' }} ·
+                          {{ draft.customer_address or 'Address not available' }} ·
+                          {{ draft.product_count or (draft["items"]|length) }} product{{ '' if (draft.product_count or (draft["items"]|length)) == 1 else 's' }}
+                        </p>
+                        {% set ns = namespace(all_in_stock=true, has_any=false) %}
+                        {% for item in draft["items"] %}
+                          {% if item.supplier_has_stock %}{% set ns.has_any = true %}{% else %}{% set ns.all_in_stock = false %}{% endif %}
+                        {% endfor %}
+                        <p class="draft-summary-meta">
+                          {% if ns.all_in_stock and ns.has_any %}
+                            <span class="stock-badge stock-badge-ok">✓ Supplier stock available for all items</span>
+                          {% else %}
+                            <span class="stock-badge stock-badge-warn">Warning: one or more items show no stock in the latest Warehouse SOH Update</span>
+                          {% endif %}
+                        </p>
+                      </div>
+                      <div class="draft-summary-actions">
+                        <a class="download-link" href="{{ url_for('dropship_orders_gmail_connect') }}">Connect Gmail First</a>
+                      </div>
+                    </summary>
+                    <div class="table-wrap">
+                      <table>
+                        <thead>
+                          <tr>
+                            <th>Subject</th>
+                            <th>Email Body Preview</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          <tr>
+                            <td>{{ draft.subject }}</td>
+                            <td><pre class="email-preview">{{ draft.body }}</pre></td>
+                          </tr>
+                        </tbody>
+                      </table>
+                    </div>
+                  </details>
+                {% endfor %}
+              {% endif %}
+            </div>
+        </section>
+      {% endif %}
+
+      <section class="hero">
+        <div class="hero-copy">
+          <p class="eyebrow">App 5</p>
+          <h1>Calvista and Claredale Dropship Orders</h1>
+          <p class="intro">
+            Sync approved Cin7 sales orders in the processing stage, cross-reference their line-item barcodes against the latest Warehouse SOH workbook feeds, and prepare supplier email drafts only for unprocessed dropship orders.
+          </p>
+          <div class="hero-pills">
+            <span>Manual sync only</span>
+            <span>Uses latest WH run</span>
+            <span>In-app Gmail send</span>
+          </div>
+        </div>
+
+        <aside class="hero-card">
+          <p class="eyebrow">Current Setup</p>
+          <ol class="steps">
+            <li>Calvista recipient: {{ dropship_calvista_recipient }}</li>
+            <li>Claredale recipient: {{ dropship_claredale_recipient }}</li>
+            <li>Subject: {{ dropship_subject }}</li>
+            <li>Last sync: {{ synced_at_display or 'Not synced yet' }}</li>
+          </ol>
+        </aside>
+      </section>
+
+      <section class="panel">
+        <div class="panel-heading">
+          <div>
+            <p class="eyebrow">Gmail</p>
+            <h2>Email Connection</h2>
+          </div>
+          {% if not gmail_connected %}
+            <a class="download-link" href="{{ url_for('dropship_orders_gmail_connect') }}">Connect Gmail</a>
+          {% endif %}
+        </div>
+        <p class="panel-copy">{{ gmail_status_message }}</p>
+      </section>
+
+      {% if errors %}
+        <section class="panel error-panel">
+          <h2>What Needs Fixing</h2>
+          <ul class="flat-list">
+            {% for error in errors %}
+            <li>{{ error }}</li>
+            {% endfor %}
+          </ul>
+        </section>
+      {% endif %}
+
+      <section class="panel">
+        <div class="panel-heading">
+          <div>
+            <p class="eyebrow">Step 1</p>
+            <h2>Build Email Queue From Local Orders</h2>
+          </div>
+          <p class="panel-copy">
+            This no longer pulls from Cin7 directly. Fetch orders once in Supplier Ordering Dashboard, then use this button to match, group, and rebuild the Calvista / Claredale email queue from the shared local order pool.
+          </p>
+        </div>
+
+        <form action="{{ url_for('dropship_orders_sync') }}" method="post" class="form-grid single-column-form" data-dropship-sync-form="true">
+          <div class="field field-wide actions">
+            <button type="submit">Build Dropship Email Queue</button>
+          </div>
+        </form>
+        <form action="{{ url_for('dropship_orders_clear') }}" method="post" class="form-grid single-column-form" style="margin-top: 12px;">
+          <div class="field field-wide actions">
+            <button class="button-secondary" type="submit">Clear Local Order List</button>
+          </div>
+        </form>
+      </section>
+
+      {% if draft_history %}
+        <section class="panel">
+          <div class="panel-heading">
+            <div>
+              <p class="eyebrow">History</p>
+              <h2>Dropship Draft History</h2>
+            </div>
+            <p class="panel-copy">
+              Track which supplier drafts have already been prepared or marked as sent.
+            </p>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Reference</th>
+                  <th>Supplier</th>
+                  <th>Status</th>
+                  <th>Prepared At</th>
+                  <th>Sent At</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for item in draft_history %}
+                  <tr>
+                    <td>{{ item.reference }}</td>
+                    <td>{{ item.supplier_name }}</td>
+                    <td>{{ item.status }}</td>
+                    <td>{{ item.prepared_at_display or '—' }}</td>
+                    <td>{{ item.sent_at_display or '—' }}</td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      {% endif %}
+
+      {% if processed_orders %}
+        <section class="panel">
+          <div class="panel-heading">
+            <div>
+              <p class="eyebrow">Processed</p>
+              <h2>Collapsed Processed Orders</h2>
+            </div>
+            <p class="panel-copy">
+              Orders with prepared drafts or sent emails are grouped here so the live queue stays focused on fresh work.
+            </p>
+          </div>
+          {% for order in processed_orders %}
+            <details class="guide-card">
+              <summary class="guide-title">{{ order.reference }} · {{ order.statuses|length }} supplier update{{ '' if order.statuses|length == 1 else 's' }}</summary>
+              <div class="table-wrap" style="margin-top: 16px;">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Supplier</th>
+                      <th>Status</th>
+                      <th>Prepared</th>
+                      <th>Draft Created</th>
+                      <th>Sent</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {% for item in order.statuses %}
+                      <tr>
+                        <td>{{ item.supplier_name }}</td>
+                        <td>{{ item.status }}</td>
+                        <td>{{ item.prepared_at_display or '—' }}</td>
+                        <td>{{ item.draft_created_at_display or '—' }}</td>
+                        <td>{{ item.sent_at_display or '—' }}</td>
+                      </tr>
+                    {% endfor %}
+                  </tbody>
+                </table>
+              </div>
+            </details>
+          {% endfor %}
+        </section>
+      {% endif %}
+    </main>
+    <script>
+      (() => {
+        const dismissibleSuccess = document.querySelector('[data-auto-dismiss-success="true"]');
+        if (!dismissibleSuccess) return;
+        dismissibleSuccess.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        window.setTimeout(() => {
+          dismissibleSuccess.hidden = true;
+        }, 4000);
+      })();
+
+    </script>
+    <script>
+      (() => {
+        const overlay = document.getElementById('dropship-sync-progress-overlay');
+        const bar = document.getElementById('dropship-sync-progress-bar');
+        const label = document.getElementById('dropship-sync-progress-label');
+        const timer = document.getElementById('dropship-sync-progress-timer');
+        const stepList = document.getElementById('dropship-sync-progress-steps');
+        const forms = document.querySelectorAll('form[data-dropship-sync-form="true"]');
+        if (!forms.length || !overlay || !bar || !label || !timer || !stepList) return;
+
+        const handleSubmit = async (event) => {
+          event.preventDefault();
+          const form = event.currentTarget;
+          overlay.hidden = false;
+          stepList.innerHTML = '';
+          label.textContent = 'Starting local dropship queue build...';
+          bar.style.width = '4%';
+          const startedAt = Date.now();
+          const seenSteps = new Set();
+          const formatDuration = (seconds) => `${Number(seconds || 0).toFixed(1)}s`;
+          const updateTimer = () => {
+            const elapsed = (Date.now() - startedAt) / 1000;
+            timer.textContent = `Elapsed: ${formatDuration(elapsed)}`;
+          };
+          updateTimer();
+
+          try {
+            const response = await fetch(form.action, {
+              method: 'POST',
+              headers: { 'X-Requested-With': 'XMLHttpRequest' },
+              body: new FormData(form),
+            });
+            const payload = await response.json();
+            if (!response.ok) {
+              throw new Error((payload.errors || [payload.error || 'Cin7 dropship sync failed.']).join(' '));
+            }
+
+            const poll = async () => {
+              updateTimer();
+              const statusResponse = await fetch(payload.status_url, { cache: 'no-store' });
+              const statusPayload = await statusResponse.json();
+              if (!statusResponse.ok) {
+                throw new Error(statusPayload.error || 'Could not read dropship sync status.');
+              }
+
+              label.textContent = statusPayload.current_label || 'Working...';
+              bar.style.width = `${statusPayload.percent || 0}%`;
+
+              for (const step of statusPayload.events || []) {
+                const stepKey = `${step.step_number}-${step.label}-${step.detail || ''}`;
+                if (seenSteps.has(stepKey)) continue;
+                seenSteps.add(stepKey);
+                const item = document.createElement('li');
+                const detail = step.detail ? ` (${step.detail})` : '';
+                const duration = step.duration_seconds != null ? ` - ${formatDuration(step.duration_seconds)}` : '';
+                item.textContent = `${step.label}${detail}${duration}`;
+                stepList.appendChild(item);
+                stepList.scrollTop = stepList.scrollHeight;
+              }
+
+              if (statusPayload.status === 'completed' && statusPayload.result_url) {
+                window.location.href = statusPayload.result_url;
+                return;
+              }
+              if (statusPayload.status === 'failed') {
+                throw new Error(statusPayload.error || 'Cin7 dropship sync failed.');
+              }
+              window.setTimeout(poll, 700);
+            };
+
+            poll();
+          } catch (error) {
+            overlay.hidden = true;
+            window.alert(error.message || 'Cin7 dropship sync failed.');
+          }
+        };
+
+        forms.forEach((form) => form.addEventListener('submit', handleSubmit));
+      })();
+    </script>
+  </body>
+</html>

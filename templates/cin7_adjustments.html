@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Cin7 DVD Adjustments</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+  </head>
+  <body>
+    <main class="shell wide-shell">
+      <div class="topbar">
+        <a class="secondary-link" href="{{ url_for('dashboard') }}">Back to Main Menu</a>
+      </div>
+
+      {% if errors %}
+        <section class="panel error-panel">
+          <h2>What Needs Fixing</h2>
+          <ul class="flat-list">
+            {% for error in errors %}
+              <li>{{ error }}</li>
+            {% endfor %}
+          </ul>
+        </section>
+      {% endif %}
+
+      {% if send_result %}
+        <section class="panel success-panel">
+          <div class="result-header">
+            <div>
+              <p class="eyebrow">Cin7 Response</p>
+              <h2>Adjustment request completed.</h2>
+              <p class="panel-copy success-copy">
+                {{ send_result.success_count }} rows marked as sent and {{ send_result.failure_count }} rows marked as failed.
+              </p>
+            </div>
+            {% if log_download_url %}
+              <a class="download-link" href="{{ log_download_url }}">Download Log</a>
+            {% endif %}
+          </div>
+        </section>
+      {% endif %}
+
+      <section class="split-layout">
+        <section class="panel sheet-panel">
+          <div class="panel-heading">
+            <div>
+              <p class="eyebrow">Google Sheet</p>
+              <h2>Live Sheet Preview</h2>
+            </div>
+            <a class="guide-button" href="{{ sheet.sheet_open_url }}" target="_blank" rel="noreferrer">Open Google Sheet</a>
+          </div>
+          <p class="panel-copy">
+            Edit the Google Sheet in a new tab if needed, then come back here and refresh the preview before sending to Cin7.
+          </p>
+          <div class="sheet-frame-wrap">
+            <iframe class="sheet-frame" src="{{ sheet.sheet_embed_url }}" title="Google Sheet Preview"></iframe>
+          </div>
+        </section>
+
+        <section class="panel control-panel">
+          <p class="eyebrow">App 2</p>
+          <h2>Cin7 DVD Adjustments</h2>
+          <p class="panel-copy">
+            This app reads the fixed Google Sheet, cleans the raw quantity and code values, previews the adjustments, and then sends them to Cin7 Omni after confirmation.
+          </p>
+
+          <div class="stats compact-stats">
+            <div class="stat-card"><span class="stat-label">Fixed Branch</span><strong>{{ default_branch_name }}</strong></div>
+            <div class="stat-card"><span class="stat-label">Reason</span><strong>{{ default_adjustment_reason }}</strong></div>
+            <div class="stat-card"><span class="stat-label">Date</span><strong>Today</strong></div>
+          </div>
+
+          <form action="{{ url_for('cin7_adjustments_preview') }}" method="post" class="form-grid single-column-form">
+            <div class="field field-wide actions">
+              <button type="submit">Load and Clean Google Sheet</button>
+            </div>
+          </form>
+
+          <form action="{{ url_for('cin7_adjustments_send') }}" method="post" class="form-grid single-column-form" data-confirm-message="This will create a live Cin7 adjustment for the ready preview rows. Review the branch, reason, and row count before continuing.">
+            <input type="hidden" name="preview_id" value="{{ preview_id or '' }}">
+            <div class="notice-banner info-banner">
+              <strong>Cin7 connection:</strong> API username and connection key are now stored inside the app, so this send step uses the saved credentials automatically.
+            </div>
+            <div class="field field-wide actions">
+              <button type="submit" {% if not preview_id %}disabled{% endif %}>Send to Cin7 After Preview</button>
+            </div>
+          </form>
+        </section>
+      </section>
+
+      {% if diagnostics %}
+        <section class="panel">
+          <div class="panel-heading">
+            <div>
+              <p class="eyebrow">Preview</p>
+              <h2>Cleaned Adjustment Rows</h2>
+            </div>
+            <p class="panel-copy">
+              {{ diagnostics.ready_rows }} ready rows from {{ diagnostics.total_rows }} non-empty sheet rows.
+            </p>
+          </div>
+
+          <div class="stats">
+            <div class="stat-card"><span class="stat-label">Ready Rows</span><strong>{{ diagnostics.ready_rows }}</strong></div>
+            <div class="stat-card"><span class="stat-label">Skipped Rows</span><strong>{{ diagnostics.skipped_rows }}</strong></div>
+            <div class="stat-card"><span class="stat-label">Preview Rows Shown</span><strong>{{ preview_count or 0 }}</strong></div>
+          </div>
+
+          {% if preview_rows %}
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Original Qty</th>
+                    <th>Clean Qty</th>
+                    <th>Original Code</th>
+                    <th>Clean Code</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {% for row in preview_rows %}
+                    <tr>
+                      <td>{{ row.original_qty }}</td>
+                      <td>{{ row.clean_qty }}</td>
+                      <td>{{ row.original_code }}</td>
+                      <td>{{ row.clean_code }}</td>
+                      <td>{{ row.status }}</td>
+                    </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          {% endif %}
+        </section>
+      {% endif %}
+
+      {% if send_result %}
+        <section class="panel">
+          <div class="panel-heading">
+            <div>
+              <p class="eyebrow">Send Result</p>
+              <h2>Adjustment Log</h2>
+            </div>
+            <p class="panel-copy">
+              Branch: {{ send_result.branch_label }} | Completed date: {{ send_result.completed_date }}
+            </p>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Row</th>
+                  <th>Original Qty</th>
+                  <th>Clean Qty</th>
+                  <th>Original Code</th>
+                  <th>Clean Code</th>
+                  <th>Status</th>
+                  <th>Message</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for row in send_result.log_rows[:100] %}
+                  <tr>
+                    <td>{{ row.row_number }}</td>
+                    <td>{{ row.original_qty }}</td>
+                    <td>{{ row.clean_qty }}</td>
+                    <td>{{ row.original_code }}</td>
+                    <td>{{ row.clean_code }}</td>
+                    <td>{{ row.status }}</td>
+                    <td>{{ row.message }}</td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      {% endif %}
+
+      {% include "_recent_runs.html" %}
+    </main>
+    {% include "_safety_scripts.html" %}
+  </body>
+</html>

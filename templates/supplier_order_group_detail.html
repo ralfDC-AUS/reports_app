@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Supplier Order Group</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+  </head>
+  <body>
+    <main class="shell wide-shell">
+      <div class="topbar">
+        <a class="secondary-link" href="{{ url_for('supplier_order_groups') }}">Back to Supplier Groups</a>
+      </div>
+
+      {% if success_message %}
+        <section class="panel success-panel">
+          <h2>Done</h2>
+          <p class="success-copy">{{ success_message }}</p>
+        </section>
+      {% endif %}
+
+      <section class="panel">
+        <div class="panel-heading">
+          <div>
+            <p class="eyebrow">Supplier Group</p>
+            <h2>{{ group.reference or 'Unnamed Order' }} · {{ group.supplier.name if group.supplier else 'Supplier' }}</h2>
+          </div>
+          <div class="inline-actions">
+            <span class="code-chip">{{ group.status }}</span>
+            <a class="secondary-link" href="{{ url_for('supplier_automation_configs') }}">Edit Supplier Config</a>
+          </div>
+        </div>
+        <div class="stats">
+          <div class="stat-card"><span class="stat-label">Customer</span><strong>{{ group.customer_name or '—' }}</strong></div>
+          <div class="stat-card"><span class="stat-label">Stage</span><strong>{{ group.stage or '—' }}</strong></div>
+          <div class="stat-card"><span class="stat-label">Supplier</span><strong>{{ group.supplier.name if group.supplier else '—' }}</strong></div>
+          <div class="stat-card"><span class="stat-label">Shopify External ID</span><strong>{{ group.shopify_external_id or '—' }}</strong></div>
+          <div class="stat-card"><span class="stat-label">Email</span><strong>{{ group.customer_email or '—' }}</strong></div>
+          <div class="stat-card"><span class="stat-label">Phone / Mobile</span><strong>{{ group.customer_phone or '—' }}</strong></div>
+        </div>
+        <p class="panel-copy" style="margin-top:18px;">
+          {{ group.sales_order.delivery_address or 'No delivery address captured.' }}
+        </p>
+      </section>
+
+      <section class="panel">
+        <div class="panel-heading">
+          <div>
+            <p class="eyebrow">Browser Assist</p>
+            <h2>Playwright Actions</h2>
+          </div>
+          <p class="panel-copy">
+            These actions never place payment or click final checkout. They open a persistent supplier browser session for manual-assisted ordering.
+          </p>
+        </div>
+        {% if group.session_status %}
+          <div class="status-banner {{ 'status-banner-live' if group.session_status.active else 'status-banner-muted' }}">
+            <strong>
+              {% if group.session_status.active %}
+                Browser session is live
+              {% else %}
+                No live browser session
+              {% endif %}
+            </strong>
+            <p class="panel-copy" style="margin:8px 0 0 0;">
+              {{ group.session_status.message or 'Open a supplier session to start reusing the same browser window.' }}
+            </p>
+          </div>
+        {% endif %}
+        {% if group.automation_config %}
+          <div class="inline-actions">
+            <form action="{{ url_for('supplier_order_group_approve', group_id=group.id) }}" method="post">
+              <button type="submit">Approve Group</button>
+            </form>
+            <form action="{{ url_for('supplier_order_group_automation', group_id=group.id, action='open-login') }}" method="post">
+              <button type="submit">Open Supplier Login Page</button>
+            </form>
+            <form action="{{ url_for('supplier_order_group_automation', group_id=group.id, action='prepare-cart') }}" method="post">
+              <button type="submit">Start Prepare Cart</button>
+            </form>
+            <form action="{{ url_for('supplier_order_group_automation', group_id=group.id, action='open-cart') }}" method="post">
+              <button type="submit">Open Cart</button>
+            </form>
+            <form action="{{ url_for('supplier_order_group_automation', group_id=group.id, action='fill-customer') }}" method="post">
+              <button type="submit">Fill Customer Details</button>
+            </form>
+            <form action="{{ url_for('supplier_order_group_cart_prepared', group_id=group.id) }}" method="post">
+              <button type="submit">Mark Cart Prepared</button>
+            </form>
+          </div>
+        {% else %}
+          <p class="panel-copy">
+            This supplier does not have an automation config yet. Add one in Automation Configs before launching the browser-assist actions.
+          </p>
+        {% endif %}
+      </section>
+
+      <section class="panel">
+        <div class="panel-heading">
+          <div>
+            <p class="eyebrow">Lines</p>
+            <h2>Items To Order</h2>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Supplier SKU</th>
+                <th>Barcode</th>
+                <th>Product</th>
+                <th>Quantity</th>
+                <th>Product URL</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for line in group.lines %}
+              <tr>
+                <td>{{ line.display_supplier_sku or '—' }}</td>
+                <td>{{ line.barcode or '—' }}</td>
+                <td>{{ line.product_name or '—' }}</td>
+                <td>{{ line.quantity }}</td>
+                <td>
+                  {% if line.display_product_url %}
+                    <a class="table-link" href="{{ line.display_product_url }}" target="_blank" rel="noopener noreferrer">Open Product</a>
+                  {% else %}
+                    —
+                  {% endif %}
+                </td>
+              </tr>
+              {% else %}
+              <tr>
+                <td colspan="5">No lines are attached to this supplier group yet.</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-heading">
+          <div>
+            <p class="eyebrow">Finish</p>
+            <h2>Mark Supplier Order Complete</h2>
+          </div>
+          <p class="panel-copy">
+            After you manually complete checkout on the supplier website, store the supplier reference here. This does not update Cin7 yet.
+          </p>
+        </div>
+        <form action="{{ url_for('supplier_order_group_ordered', group_id=group.id) }}" method="post" class="form-grid">
+          <label class="field">
+            <span>Supplier Order Reference</span>
+            <input type="text" name="supplier_order_reference" value="{{ group.supplier_order_reference or '' }}">
+          </label>
+          <label class="field">
+            <span>Ordered Date/Time</span>
+            <input type="datetime-local" name="ordered_at" value="">
+          </label>
+          <label class="field field-wide">
+            <span>Notes</span>
+            <textarea name="notes" rows="3">{{ group.notes or '' }}</textarea>
+          </label>
+          <div class="field actions">
+            <button type="submit">Mark Ordered</button>
+          </div>
+          <div class="field actions">
+            <input type="hidden" name="manual" value="1">
+            <button type="submit">Mark As Manually Ordered</button>
+          </div>
+        </form>
+      </section>
+
+      {% include "_recent_runs.html" %}
+    </main>
+  </body>
+</html>

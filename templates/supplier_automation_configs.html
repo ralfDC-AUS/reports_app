@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Supplier Automation Configs</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+  </head>
+  <body>
+    <main class="shell wide-shell">
+      <div class="topbar">
+        <a class="secondary-link" href="{{ url_for('supplier_order_groups') }}">Back to Supplier Groups</a>
+      </div>
+
+      {% if errors %}
+        <section class="panel error-panel">
+          <h2>What Needs Fixing</h2>
+          <ul class="flat-list">
+            {% for error in errors %}
+            <li>{{ error }}</li>
+            {% endfor %}
+          </ul>
+        </section>
+      {% endif %}
+
+      {% if success_message %}
+        <section class="panel success-panel">
+          <h2>Done</h2>
+          <p class="success-copy">{{ success_message }}</p>
+        </section>
+      {% endif %}
+
+      <section class="panel">
+        <div class="panel-heading">
+          <div>
+            <p class="eyebrow">Selectors</p>
+            <h2>Supplier Automation Configs</h2>
+          </div>
+          <p class="panel-copy">
+            Each supplier has its own site and selectors. Save them here once, then reuse the same config for browser-assisted ordering.
+          </p>
+        </div>
+        <a class="secondary-link" href="{{ url_for('supplier_automation_docs') }}">How to find selectors</a>
+      </section>
+
+      {% for supplier in suppliers %}
+        {% set config = configs.get(supplier.id) %}
+        <section class="panel">
+          <div class="panel-heading">
+            <div>
+              <p class="eyebrow">Supplier</p>
+              <h2>{{ supplier.name }}</h2>
+            </div>
+            {% if config %}
+              <div class="inline-actions">
+                <form action="{{ url_for('supplier_automation_configs_test', config_id=config.id, action='open-login') }}" method="post">
+                  <button type="submit">Test Open Login</button>
+                </form>
+                <form action="{{ url_for('supplier_automation_configs_test', config_id=config.id, action='test-search') }}" method="post">
+                  <button type="submit">Test Search Selector</button>
+                </form>
+                <form action="{{ url_for('supplier_automation_configs_test', config_id=config.id, action='test-add-to-cart') }}" method="post">
+                  <button type="submit">Test Add-To-Cart Selector</button>
+                </form>
+              </div>
+            {% endif %}
+          </div>
+          <form action="{{ url_for('supplier_automation_configs_save') }}" method="post" class="form-grid">
+            <input type="hidden" name="supplier_id" value="{{ supplier.id }}">
+            {% for field_name, label in [
+              ('login_url', 'Login URL'),
+              ('search_url', 'Search URL'),
+              ('search_box_selector', 'Search Box Selector'),
+              ('search_submit_selector', 'Search Submit Selector'),
+              ('product_result_selector', 'Product Result Selector'),
+              ('quantity_input_selector', 'Quantity Input Selector'),
+              ('add_to_cart_selector', 'Add To Cart Selector'),
+              ('cart_url', 'Cart URL'),
+              ('proceed_to_checkout_selector', 'Proceed To Checkout Selector'),
+              ('ship_to_different_address_selector', 'Ship To Different Address Selector'),
+              ('billing_continue_selector', 'Billing Continue Selector'),
+              ('shipping_address_select_selector', 'Shipping Address Select Selector'),
+              ('customer_name_selector', 'Customer Name Selector'),
+              ('shipping_firstname_selector', 'Shipping First Name Selector'),
+              ('shipping_lastname_selector', 'Shipping Last Name Selector'),
+              ('address_line1_selector', 'Address Line 1 Selector'),
+              ('address_line2_selector', 'Address Line 2 Selector'),
+              ('suburb_city_selector', 'Suburb / City Selector'),
+              ('state_selector', 'State Selector'),
+              ('postcode_selector', 'Postcode Selector'),
+              ('phone_selector', 'Phone Selector'),
+              ('email_selector', 'Email Selector')
+            ] %}
+              <label class="field">
+                <span>{{ label }}</span>
+                <input type="text" name="{{ field_name }}" value="{{ (config|attr(field_name)) if config else '' }}">
+              </label>
+            {% endfor %}
+            <label class="field field-wide">
+              <span>Notes</span>
+              <textarea name="notes" rows="3">{{ config.notes if config else '' }}</textarea>
+            </label>
+            <div class="field field-wide actions">
+              <button type="submit">Save {{ supplier.name }} Config</button>
+            </div>
+          </form>
+        </section>
+      {% endfor %}
+
+      {% include "_recent_runs.html" %}
+    </main>
+  </body>
+</html>

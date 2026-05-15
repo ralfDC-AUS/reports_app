@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Supplier Automation Docs</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+  </head>
+  <body>
+    <main class="shell">
+      <div class="topbar">
+        <a class="secondary-link" href="{{ url_for('supplier_automation_configs') }}">Back to Automation Configs</a>
+      </div>
+
+      <section class="panel">
+        <div class="panel-heading">
+          <div>
+            <p class="eyebrow">Guide</p>
+            <h2>Playwright Setup And Selector Notes</h2>
+          </div>
+        </div>
+        <p class="panel-copy">
+          This framework uses a local headed Chromium session. It helps open supplier pages, search products, add to cart, and fill customer details. It never clicks final checkout or payment.
+        </p>
+      </section>
+
+      <section class="panel">
+        <h2>Install Playwright</h2>
+        <ol class="steps">
+          {% for command in install_commands %}
+            <li><code>{{ command }}</code></li>
+          {% endfor %}
+        </ol>
+      </section>
+
+      <section class="panel">
+        <h2>How To Find Selectors</h2>
+        <ol class="steps">
+          <li>Open the supplier website in your normal browser.</li>
+          <li>Right click the field or button you want and choose Inspect.</li>
+          <li>Look for a stable CSS selector such as an id, name, or data attribute.</li>
+          <li>Prefer selectors like <code>#search</code>, <code>input[name="q"]</code>, or <code>button[type="submit"]</code>.</li>
+          <li>Avoid brittle selectors that depend on long nested paths.</li>
+        </ol>
+      </section>
+
+      <section class="panel">
+        <h2>Recommended Selector Order</h2>
+        <ol class="steps">
+          <li>Use an id if available, for example <code>#email</code>.</li>
+          <li>Use a unique name attribute, for example <code>input[name="search"]</code>.</li>
+          <li>Use a data attribute if the site exposes one, for example <code>[data-testid="add-to-cart"]</code>.</li>
+          <li>Only use long class chains as a last resort.</li>
+        </ol>
+      </section>
+
+      <section class="panel">
+        <h2>Safety</h2>
+        <ol class="steps">
+          <li>The worker opens a persistent browser session per supplier so you can log in once and reuse the session.</li>
+          <li>The automation stops before final checkout and never places payment.</li>
+          <li>If a selector is missing or a product cannot be found, the worker logs that and leaves the step for manual action.</li>
+        </ol>
+      </section>
+
+      {% include "_recent_runs.html" %}
+    </main>
+  </body>
+</html>

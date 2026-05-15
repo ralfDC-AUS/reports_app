@@ -1,0 +1,351 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Supplier Ordering Dashboard</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+  </head>
+  <body>
+    <main class="shell wide-shell">
+      <div id="supplier-fetch-progress-overlay" class="progress-overlay" hidden>
+        <div class="progress-card">
+          <p class="eyebrow">Processing</p>
+          <h2>Fetching Cin7 Supplier Orders</h2>
+          <div class="progress-bar-shell">
+            <div id="supplier-fetch-progress-bar" class="progress-bar-fill"></div>
+          </div>
+          <p id="supplier-fetch-progress-label" class="panel-copy progress-copy">Starting process...</p>
+          <p id="supplier-fetch-progress-timer" class="panel-copy progress-copy">Elapsed: 0.0s</p>
+          <ul id="supplier-fetch-progress-steps" class="flat-list progress-steps"></ul>
+        </div>
+      </div>
+
+      <div class="topbar">
+        <a class="secondary-link" href="{{ url_for('dashboard') }}">Back to Main Menu</a>
+      </div>
+
+      <section class="hero">
+        <div class="hero-copy">
+          <p class="eyebrow">Read Only</p>
+          <h1>Supplier Ordering Dashboard</h1>
+          <p class="intro">
+            Fetch likely Shopify-related Cin7 Omni sales orders in the processing stage, save the full raw JSON locally, extract line items defensively, and review them before any supplier automation or Cin7 updates exist.
+          </p>
+          <div class="hero-pills">
+            <span>Flask + SQLite</span>
+            <span>Raw JSON preserved</span>
+            <span>No Cin7 updates yet</span>
+          </div>
+        </div>
+
+        <aside class="hero-card">
+          <p class="eyebrow">Phase 1 Scope</p>
+          <ol class="steps">
+            <li>Fetch Cin7 orders</li>
+            <li>Store raw order payloads</li>
+            <li>Extract line items defensively</li>
+            <li>Review orders, lines, and raw JSON</li>
+          </ol>
+        </aside>
+      </section>
+
+      {% if errors %}
+        <section class="panel error-panel">
+          <h2>What Needs Fixing</h2>
+          <ul class="flat-list">
+            {% for error in errors %}
+            <li>{{ error }}</li>
+            {% endfor %}
+          </ul>
+        </section>
+      {% endif %}
+
+      {% if success_message %}
+        <section class="panel success-panel">
+          <h2>Done</h2>
+          <p class="success-copy">{{ success_message }}</p>
+        </section>
+      {% endif %}
+
+      {% if fetch_summary %}
+        <section class="panel success-panel">
+          <div class="panel-heading">
+            <div>
+              <p class="eyebrow">Fetch Complete</p>
+              <h2>
+                {% if fetch_summary.mode == 'full_refresh' %}
+                  Cin7 supplier-order full refresh finished.
+                {% else %}
+                  Cin7 supplier-order fetch finished.
+                {% endif %}
+              </h2>
+            </div>
+            <form action="{{ url_for('supplier_orders_fetch') }}" method="post" data-supplier-fetch-form="true">
+              <button type="submit">Fetch New Orders Again</button>
+            </form>
+          </div>
+          <div class="stats">
+            <div class="stat-card"><span class="stat-label">Mode</span><strong>{{ 'Full Refresh' if fetch_summary.mode == 'full_refresh' else 'New Only' }}</strong></div>
+            <div class="stat-card"><span class="stat-label">Page Limit</span><strong>{{ fetch_summary.max_pages }}</strong></div>
+            <div class="stat-card"><span class="stat-label">Pages Scanned</span><strong>{{ fetch_summary.pages_scanned }}</strong></div>
+            <div class="stat-card"><span class="stat-label">Saved Orders</span><strong>{{ fetch_summary.saved_orders }}</strong></div>
+            <div class="stat-card"><span class="stat-label">Saved Lines</span><strong>{{ fetch_summary.saved_lines }}</strong></div>
+            <div class="stat-card"><span class="stat-label">Skipped Existing</span><strong>{{ fetch_summary.skipped_existing or 0 }}</strong></div>
+            <div class="stat-card"><span class="stat-label">Skipped Non-Shopify</span><strong>{{ fetch_summary.skipped_non_shopify }}</strong></div>
+            <div class="stat-card"><span class="stat-label">Skipped Non-Processing</span><strong>{{ fetch_summary.skipped_not_processing }}</strong></div>
+          </div>
+        </section>
+      {% endif %}
+
+      {% if match_summary %}
+        <section class="panel success-panel">
+          <div class="panel-heading">
+            <div>
+              <p class="eyebrow">Matching Complete</p>
+              <h2>Supplier matching finished.</h2>
+            </div>
+          </div>
+          <div class="stats">
+            <div class="stat-card"><span class="stat-label">Processed Lines</span><strong>{{ match_summary.processed_lines }}</strong></div>
+            {% for status_name, count in match_summary.status_counts.items() %}
+              <div class="stat-card"><span class="stat-label">{{ status_name }}</span><strong>{{ count }}</strong></div>
+            {% endfor %}
+          </div>
+        </section>
+      {% endif %}
+
+      <section class="panel">
+        <div class="panel-heading">
+          <div>
+          <p class="eyebrow">Fetch</p>
+            <h2>Sync Cin7 Sales Orders</h2>
+          </div>
+          <p class="panel-copy">
+            Fetch new Shopify-related Cin7 orders into the shared local pool. `Fetch New` scans only the first 5 pages. `Full Refresh` clears the local list and scans up to 50 pages.
+          </p>
+        </div>
+
+        <form action="{{ url_for('supplier_orders_fetch') }}" method="post" class="form-grid single-column-form" data-supplier-fetch-form="true">
+          <div class="field field-wide actions">
+            <button type="submit">Fetch New Cin7 Supplier Orders</button>
+          </div>
+        </form>
+        <form action="{{ url_for('supplier_orders_fetch') }}" method="post" class="form-grid single-column-form" data-supplier-fetch-form="true" style="margin-top: 12px;">
+          <input type="hidden" name="fetch_mode" value="full_refresh">
+          <div class="field field-wide actions">
+            <button class="button-secondary" type="submit">Full Refresh From Cin7</button>
+          </div>
+        </form>
+        <form action="{{ url_for('supplier_orders_clear') }}" method="post" class="form-grid single-column-form" style="margin-top: 12px;">
+          <div class="field field-wide actions">
+            <button class="button-secondary" type="submit">Clear Local Order List</button>
+          </div>
+        </form>
+      </section>
+
+      <section class="panel">
+        <div class="panel-heading">
+          <div>
+            <p class="eyebrow">Matching</p>
+            <h2>Match Supplier Lines</h2>
+          </div>
+          <p class="panel-copy">
+            Match by barcode, prefer manual mappings, then pick the cheapest available supplier feed item.
+          </p>
+        </div>
+
+        <form action="{{ url_for('supplier_orders_match_all') }}" method="post" class="form-grid single-column-form">
+          <div class="field field-wide actions">
+            <button type="submit">Match All Open Sales Order Lines</button>
+          </div>
+        </form>
+        <div class="inline-actions" style="margin-top: 16px;">
+          <a class="download-link" href="{{ url_for('supplier_order_groups') }}">Supplier Groups</a>
+          <a class="secondary-link" href="{{ url_for('dropship_orders') }}">Calvista / Claredale Emails</a>
+          <a class="secondary-link" href="{{ url_for('supplier_automation_configs') }}">Automation Configs</a>
+          <a class="secondary-link" href="{{ url_for('supplier_automation_docs') }}">Selector Guide</a>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-heading">
+          <div>
+            <p class="eyebrow">Orders</p>
+            <h2>Stored Sales Orders</h2>
+          </div>
+          <p class="panel-copy">
+            {{ active_order_count }} active orders, {{ archived_order_count }} archived orders, and {{ line_count }} extracted line items currently stored in the local SQLite database.
+          </p>
+        </div>
+        <p class="panel-copy" style="margin-bottom: 18px;">
+          Current line totals:
+          Matched {{ status_totals.get('Matched', 0) }},
+          Needs Review {{ status_totals.get('Needs Review', 0) }},
+          Missing Barcode {{ status_totals.get('Missing Barcode', 0) }},
+          No Supplier Match {{ status_totals.get('No Supplier Match', 0) }},
+          No Available Supplier {{ status_totals.get('No Available Supplier', 0) }}.
+        </p>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Reference</th>
+                <th>Customer</th>
+                <th>Stage</th>
+                <th>Total Lines</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for order in orders %}
+              <tr>
+                <td>{{ order.cin7_reference or '—' }}</td>
+                <td>{{ order.customer_name or '—' }}</td>
+                <td>{{ order.stage or '—' }}</td>
+                <td>{{ order.total_line_count }}</td>
+                <td>
+                  <form action="{{ url_for('supplier_orders_match_one', order_id=order.id) }}" method="post" style="margin-bottom: 10px;">
+                    <button type="submit">Match Order</button>
+                  </form>
+                  <form action="{{ url_for('supplier_orders_archive', order_id=order.id) }}" method="post" style="margin-bottom: 10px;">
+                    <input type="hidden" name="archive_reason" value="Archived from dashboard queue.">
+                    <button class="button-secondary" type="submit">Archive</button>
+                  </form>
+                  <a class="table-link" href="{{ url_for('supplier_orders_detail', order_id=order.id) }}">Detail</a><br>
+                  <a class="table-link" href="{{ url_for('supplier_orders_raw', order_id=order.id) }}">Raw JSON</a>
+                </td>
+              </tr>
+              {% else %}
+              <tr>
+                <td colspan="5">No supplier orders have been fetched yet.</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      {% if recent_logs %}
+        <section class="panel">
+          <div class="panel-heading">
+            <div>
+              <p class="eyebrow">Logs</p>
+              <h2>Importer Logs</h2>
+            </div>
+            <p class="panel-copy">
+              API and parsing events are stored here so field-mapping issues can be reviewed safely.
+            </p>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Time</th>
+                  <th>Action</th>
+                  <th>Level</th>
+                  <th>Message</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for log in recent_logs %}
+                <tr>
+                  <td>{{ log.created_at }}</td>
+                  <td>{{ log.action_name }}</td>
+                  <td>{{ log.level }}</td>
+                  <td>{{ log.message }}</td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      {% endif %}
+
+      {% include "_recent_runs.html" %}
+    </main>
+    <script>
+      (() => {
+        const overlay = document.getElementById('supplier-fetch-progress-overlay');
+        const bar = document.getElementById('supplier-fetch-progress-bar');
+        const label = document.getElementById('supplier-fetch-progress-label');
+        const timer = document.getElementById('supplier-fetch-progress-timer');
+        const stepList = document.getElementById('supplier-fetch-progress-steps');
+        const forms = document.querySelectorAll('form[data-supplier-fetch-form="true"]');
+        if (!forms.length || !overlay || !bar || !label || !timer || !stepList) return;
+
+        const handleSubmit = async (event) => {
+          event.preventDefault();
+          const form = event.currentTarget;
+          overlay.hidden = false;
+          stepList.innerHTML = '';
+          const isFullRefresh = form.querySelector('input[name="fetch_mode"][value="full_refresh"]');
+          label.textContent = isFullRefresh ? 'Starting Cin7 full refresh...' : 'Starting Cin7 new-order fetch...';
+          bar.style.width = '4%';
+          const startedAt = Date.now();
+          const seenSteps = new Set();
+          const formatDuration = (seconds) => `${Number(seconds || 0).toFixed(1)}s`;
+          const updateTimer = () => {
+            const elapsed = (Date.now() - startedAt) / 1000;
+            timer.textContent = `Elapsed: ${formatDuration(elapsed)}`;
+          };
+          updateTimer();
+
+          try {
+            const response = await fetch(form.action, {
+              method: 'POST',
+              headers: { 'X-Requested-With': 'XMLHttpRequest' },
+              body: new FormData(form),
+            });
+            const payload = await response.json();
+            if (!response.ok) {
+              throw new Error((payload.errors || [payload.error || 'Cin7 supplier-order fetch failed.']).join(' '));
+            }
+
+            const poll = async () => {
+              updateTimer();
+              const statusResponse = await fetch(payload.status_url, { cache: 'no-store' });
+              const statusPayload = await statusResponse.json();
+              if (!statusResponse.ok) {
+                throw new Error(statusPayload.error || 'Could not read supplier fetch status.');
+              }
+
+              label.textContent = statusPayload.current_label || 'Working...';
+              bar.style.width = `${statusPayload.percent || 0}%`;
+
+              for (const step of statusPayload.events || []) {
+                const stepKey = `${step.step_number}-${step.label}-${step.detail || ''}`;
+                if (seenSteps.has(stepKey)) continue;
+                seenSteps.add(stepKey);
+                const item = document.createElement('li');
+                const detail = step.detail ? ` (${step.detail})` : '';
+                const duration = step.duration_seconds != null ? ` - ${formatDuration(step.duration_seconds)}` : '';
+                item.textContent = `${step.label}${detail}${duration}`;
+                stepList.appendChild(item);
+                stepList.scrollTop = stepList.scrollHeight;
+              }
+
+              if (statusPayload.status === 'completed' && statusPayload.result_url) {
+                window.location.href = statusPayload.result_url;
+                return;
+              }
+              if (statusPayload.status === 'failed') {
+                throw new Error(statusPayload.error || 'Cin7 supplier-order fetch failed.');
+              }
+              window.setTimeout(poll, 700);
+            };
+
+            poll();
+          } catch (error) {
+            overlay.hidden = true;
+            window.alert(error.message || 'Cin7 supplier-order fetch failed.');
+          }
+        };
+
+        forms.forEach((form) => form.addEventListener('submit', handleSubmit));
+      })();
+    </script>
+  </body>
+</html>

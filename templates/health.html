@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Health Check | Cin7 Tool Suite</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+  </head>
+  <body>
+    <main class="shell">
+      <div class="topbar">
+        <a class="secondary-link" href="{{ url_for('dashboard') }}">Back to Main Menu</a>
+      </div>
+
+      <section class="hero">
+        <div class="hero-copy">
+          <p class="eyebrow">System</p>
+          <h1>Health Check</h1>
+          <p class="intro">
+            Check the saved files, credentials, supplier connections, and shared sources the tools depend on.
+          </p>
+          <div class="hero-pills">
+            <span class="status-{{ report.overall }}">Overall: {{ report.overall|upper }}</span>
+            <span>Local checks</span>
+            <span>Supplier tests</span>
+          </div>
+        </div>
+
+        <aside class="hero-card">
+          <p class="eyebrow">Actions</p>
+          <ol class="steps">
+            <li>Review warning and error rows first.</li>
+            <li>Run supplier tests when FTP/SFTP files matter for Warehouse SOH.</li>
+            <li>Update broken values from Settings.</li>
+          </ol>
+        </aside>
+      </section>
+
+      {% if errors %}
+      <section class="panel error-panel">
+        <h2>Test Failed</h2>
+        <ul class="flat-list">
+          {% for error in errors %}
+          <li>{{ error }}</li>
+          {% endfor %}
+        </ul>
+      </section>
+      {% endif %}
+
+      {% if supplier_test %}
+      <section class="panel success-panel">
+        <div class="panel-heading">
+          <div>
+            <p class="eyebrow">Supplier Test</p>
+            <h2>{{ supplier_test.label }} downloaded successfully.</h2>
+          </div>
+          <p class="panel-copy">{{ supplier_test.size_bytes }} bytes from {{ supplier_test.protocol }}.</p>
+        </div>
+      </section>
+      {% endif %}
+
+      <section class="panel">
+        <div class="panel-heading">
+          <div>
+            <p class="eyebrow">Checks</p>
+            <h2>System Readiness</h2>
+          </div>
+          <a class="secondary-link" href="{{ url_for('settings') }}">Open Settings</a>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Check</th>
+                <th>Status</th>
+                <th>Message</th>
+                <th>Details</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for check in report.checks %}
+              <tr>
+                <td>{{ check.label }}</td>
+                <td><span class="status-badge status-{{ check.status }}">{{ check.status|upper }}</span></td>
+                <td>{{ check.message }}</td>
+                <td>{{ check.meta }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-heading">
+          <div>
+            <p class="eyebrow">Supplier Downloads</p>
+            <h2>Live File Tests</h2>
+          </div>
+          <p class="panel-copy">These tests actually download the supplier file and record the result in history.</p>
+        </div>
+        <div class="action-row">
+          <form method="post" action="{{ url_for('health_test_supplier', supplier_key='windsor') }}">
+            <button type="submit">Test Windsor FTP</button>
+          </form>
+          <form method="post" action="{{ url_for('health_test_supplier', supplier_key='lonbrook') }}">
+            <button type="submit">Test Lonbrook SFTP</button>
+          </form>
+        </div>
+      </section>
+
+      {% include "_recent_runs.html" %}
+    </main>
+  </body>
+</html>

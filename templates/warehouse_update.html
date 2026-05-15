@@ -1,0 +1,507 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Warehouse SOH Update</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+  </head>
+  <body>
+    <main class="shell">
+      <div id="warehouse-progress-overlay" class="progress-overlay" hidden>
+        <div class="progress-card">
+          <p class="eyebrow">Processing</p>
+          <h2>Generating Warehouse SOH Workbook</h2>
+          <div class="progress-bar-shell">
+            <div id="warehouse-progress-bar" class="progress-bar-fill"></div>
+          </div>
+          <p id="warehouse-progress-label" class="panel-copy progress-copy">Starting process...</p>
+          <p id="warehouse-progress-timer" class="panel-copy progress-copy">Elapsed: 0.0s</p>
+          <ul id="warehouse-progress-steps" class="flat-list progress-steps"></ul>
+        </div>
+      </div>
+      <div id="warehouse-send-progress-overlay" class="progress-overlay" hidden>
+        <div class="progress-card products-sold-progress-card">
+          <p class="eyebrow">Processing</p>
+          <h2>Sending Warehouse Updates to Cin7</h2>
+          <div class="progress-bar-shell">
+            <div id="warehouse-send-progress-bar" class="progress-bar-fill products-sold-progress-bar"></div>
+          </div>
+          <p id="warehouse-send-progress-label" class="panel-copy progress-copy">Getting your update ready...</p>
+          <p id="warehouse-send-progress-timer" class="panel-copy progress-copy">Elapsed: 0.0s</p>
+          <ul id="warehouse-send-progress-steps" class="flat-list progress-steps"></ul>
+        </div>
+      </div>
+
+      <div class="topbar">
+        <a class="secondary-link" href="{{ url_for('dashboard') }}">Back to Main Menu</a>
+      </div>
+
+      <section class="hero">
+        <div class="hero-copy">
+          <p class="eyebrow">App 3</p>
+          <h1>Warehouse SOH Update</h1>
+          <p class="intro">
+            Build the warehouse SOH workbook from the supplier sources and your saved master file, then review exact stock deltas against an uploaded Cin7 Stock File before pushing updates branch by branch.
+          </p>
+          <div class="hero-pills">
+            <span>Template driven</span>
+            <span>One upload</span>
+            <span>Supplier FTP/SFTP</span>
+            <span>Two-step Cin7 push</span>
+          </div>
+        </div>
+
+        <aside class="hero-card">
+          <p class="eyebrow">Current Setup</p>
+          <ol class="steps">
+            <li>Saved master: {{ master_filename }}</li>
+            <li>Template: {{ template_filename }}</li>
+            <li>Adjustment reason: {{ adjustment_reason }}</li>
+          </ol>
+        </aside>
+      </section>
+
+      {% if errors %}
+        <section class="panel error-panel">
+          <h2>What Needs Fixing</h2>
+          <ul class="flat-list">
+            {% for error in errors %}
+              <li>{{ error }}</li>
+            {% endfor %}
+          </ul>
+        </section>
+      {% endif %}
+
+      {% if warehouse_download_url %}
+        <section class="panel success-panel">
+          <div class="result-header">
+            <div>
+              <p class="eyebrow">Workbook Ready</p>
+              <h2>Warehouse SOH file generated.</h2>
+              <p class="panel-copy success-copy">
+                Download the generated workbook, review the summary and bin-and-zone text below, and then use the second step below to push branch target stock updates into Cin7.
+              </p>
+            </div>
+            <a class="download-link" href="{{ warehouse_download_url }}">Download Workbook</a>
+          </div>
+
+          {% if diagnostics %}
+            <div class="stats">
+              <div class="stat-card"><span class="stat-label">Master Rows</span><strong>{{ diagnostics.master_rows }}</strong></div>
+              <div class="stat-card"><span class="stat-label">WH Rows</span><strong>{{ diagnostics.branch_counts.WH }}</strong></div>
+              <div class="stat-card"><span class="stat-label">SOHCal Rows</span><strong>{{ diagnostics.branch_counts.SOHCal }}</strong></div>
+              <div class="stat-card"><span class="stat-label">SOHCla Rows</span><strong>{{ diagnostics.branch_counts.SOHCla }}</strong></div>
+              <div class="stat-card"><span class="stat-label">SOHLonLIL Rows</span><strong>{{ diagnostics.branch_counts.SOHLonLIL }}</strong></div>
+              <div class="stat-card"><span class="stat-label">SOHWin Rows</span><strong>{{ diagnostics.branch_counts.SOHWin }}</strong></div>
+            </div>
+
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Source</th>
+                    <th>From</th>
+                    <th>Imported Rows</th>
+                    <th>Skipped Bad Rows</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {% for source_name, imported_count in diagnostics.source_counts.items() %}
+                    <tr>
+                      <td>{{ source_name }}</td>
+                      <td>{{ diagnostics.source_origins[source_name] }}</td>
+                      <td>{{ imported_count }}</td>
+                      <td>{{ diagnostics.skipped_row_counts[source_name] }}</td>
+                    </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          {% endif %}
+
+          {% if diagnostics and diagnostics.bin_text_chunks %}
+            <div class="panel-heading result-actions">
+              <div>
+                <p class="eyebrow">Before Push</p>
+                <h2>Warehouse Bin and Zone Text</h2>
+              </div>
+            </div>
+            <p class="panel-copy">
+              {{ diagnostics.bin_location_row_count }} source rows generated from the latest workbook output before any Cin7 push, split into Cin7-safe chunks of up to 4500 lines each.
+            </p>
+            {% for chunk in diagnostics.bin_text_chunks %}
+              <article class="guide-card">
+                <div class="panel-heading result-actions">
+                  <div>
+                    <p class="eyebrow">Part {{ chunk.part }}</p>
+                    <h3>{{ chunk.row_count }} rows</h3>
+                  </div>
+                  <div class="button-row">
+                    <a class="download-link" href="{{ url_for('download_warehouse_bin_text', filename=chunk.filename) }}">Download Part {{ chunk.part }}</a>
+                    <button class="button-secondary" type="button" data-copy-target="#warehouse-bin-output-preview-{{ chunk.part }}">Copy Part {{ chunk.part }}</button>
+                  </div>
+                </div>
+                <textarea id="warehouse-bin-output-preview-{{ chunk.part }}" class="output-text" readonly rows="12">{{ chunk.text }}</textarea>
+              </article>
+            {% endfor %}
+          {% endif %}
+        </section>
+      {% endif %}
+
+      {% if send_result %}
+        <section class="panel success-panel">
+          <div class="result-header">
+            <div>
+              <p class="eyebrow">Cin7 Push Complete</p>
+              <h2>Branch updates processed.</h2>
+              <p class="panel-copy success-copy">
+                Review the per-branch result summary below and download the adjustment log if needed.
+              </p>
+            </div>
+            {% if log_download_url %}
+              <a class="download-link" href="{{ log_download_url }}">Download Log</a>
+            {% endif %}
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Sheet</th>
+                  <th>Branch</th>
+                  <th>Target Rows</th>
+                  <th>Adjusted Rows</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for row in send_result.branch_results %}
+                  <tr>
+                    <td>{{ row.sheet_name }}</td>
+                    <td>{{ row.branch_name }}</td>
+                    <td>{{ row.target_rows }}</td>
+                    <td>{{ row.adjusted_rows }}</td>
+                    <td>{{ row.status }}</td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+
+          {% if send_result.bin_text_chunks %}
+            <div class="panel-heading result-actions">
+              <div>
+                <p class="eyebrow">Copy Text</p>
+                <h2>Warehouse Bin Location Text</h2>
+              </div>
+            </div>
+            <p class="panel-copy">
+              {{ send_result.bin_location_row_count }} source rows generated using WH SOH totals, split into Cin7-safe chunks of up to 4500 lines each.
+            </p>
+            {% for chunk in send_result.bin_text_chunks %}
+              <article class="guide-card">
+                <div class="panel-heading result-actions">
+                  <div>
+                    <p class="eyebrow">Part {{ chunk.part }}</p>
+                    <h3>{{ chunk.row_count }} rows</h3>
+                  </div>
+                  <div class="button-row">
+                    <a class="download-link" href="{{ url_for('download_warehouse_bin_text', filename=chunk.filename) }}">Download Part {{ chunk.part }}</a>
+                    <button class="button-secondary" type="button" data-copy-target="#warehouse-bin-output-{{ chunk.part }}">Copy Part {{ chunk.part }}</button>
+                  </div>
+                </div>
+                <textarea id="warehouse-bin-output-{{ chunk.part }}" class="output-text" readonly rows="12">{{ chunk.text }}</textarea>
+              </article>
+            {% endfor %}
+          {% endif %}
+        </section>
+      {% endif %}
+
+      <section class="panel">
+        <div class="panel-heading">
+          <div>
+            <p class="eyebrow">Step 1</p>
+            <h2>Generate the Workbook</h2>
+          </div>
+          <p class="panel-copy">
+            Upload the Calvista CSV. Lonbrook and Windsor will download automatically from the saved supplier connections unless you provide override files below.
+          </p>
+        </div>
+
+        <form id="warehouse-generate-form" action="{{ url_for('warehouse_soh_generate') }}" method="post" enctype="multipart/form-data" class="form-grid">
+          <label class="field">
+            <span>Calvista CSV</span>
+            <input type="file" name="calvista_file" accept=".csv" required>
+            <small>This replaces the Calvista raw tab for this run.</small>
+          </label>
+
+          <label class="field">
+            <span>Lonbrook CSV Override</span>
+            <input type="file" name="lonbrook_file" accept=".csv">
+            <small>Optional. Leave blank to download from saved Lonbrook SFTP.</small>
+          </label>
+
+          <label class="field">
+            <span>Windsor CSV Override</span>
+            <input type="file" name="windsor_file" accept=".csv">
+            <small>Optional. Leave blank to download from saved Windsor FTP.</small>
+          </label>
+
+          <label class="field">
+            <span>Optional Master Update</span>
+            <input type="file" name="master_file" accept=".csv">
+            <small>Upload a new Cin7 product export only when the saved master file needs refreshing.</small>
+          </label>
+
+          <div class="field field-wide actions">
+            <button type="submit">Generate Warehouse SOH Workbook</button>
+          </div>
+        </form>
+      </section>
+
+      <section class="panel">
+        <div class="panel-heading">
+          <div>
+            <p class="eyebrow">Step 2</p>
+            <h2>Push Branch Target Stock to Cin7</h2>
+          </div>
+          <p class="panel-copy">
+            This uses the workbook generated in step 1, compares each branch target count with an uploaded current Cin7 Stock File, and sends the required adjustment delta.
+          </p>
+        </div>
+
+        <form action="{{ url_for('warehouse_soh_preview_send') }}" method="post" enctype="multipart/form-data" class="form-grid single-column-form" style="margin-bottom: 12px;">
+          <input type="hidden" name="job_id" value="{{ diagnostics.job_id if diagnostics else '' }}">
+          <label class="field field-wide">
+            <span>Current Cin7 Stock File</span>
+            <input type="file" name="current_stock_file" accept=".csv,.xlsx,.xlsm,.xltx,.xltm" required>
+            <small>Upload the same Export Stock file format used in Products Sold. Required columns: Code, Windsor, Claredale, Warehouse, LonandLIL, and Calvista. AdultsmartKogarah can still be in the file and will simply be ignored here.</small>
+          </label>
+          <div class="field field-wide actions">
+            <button class="button-secondary" type="submit" {% if not diagnostics or not diagnostics.job_id %}disabled{% endif %}>Review Cin7 Adjustment Summary</button>
+          </div>
+        </form>
+
+        {% if adjustment_preview %}
+          <div class="stats">
+            <div class="stat-card"><span class="stat-label">Branches With Changes</span><strong>{{ adjustment_preview.summary.branches_with_changes }}</strong></div>
+            <div class="stat-card"><span class="stat-label">Target Rows Checked</span><strong>{{ adjustment_preview.summary.total_target_rows }}</strong></div>
+            <div class="stat-card"><span class="stat-label">Rows To Adjust</span><strong>{{ adjustment_preview.summary.total_pending_lines }}</strong></div>
+            <div class="stat-card"><span class="stat-label">Total Absolute Delta</span><strong>{{ adjustment_preview.summary.total_abs_delta }}</strong></div>
+          </div>
+
+          <div class="notice-banner info-banner">
+            <strong>Current stock source:</strong> {{ adjustment_preview.current_stock_file_name }}.
+            <strong> Mapping used:</strong> WH = Warehouse | SOHCal = Calvista | SOHCla = Claredale | SOHLonLIL = Lon and LIL (LonandLIL in the stock file) | SOHWin = Windsor
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Sheet</th>
+                  <th>Branch</th>
+                  <th>Target Rows</th>
+                  <th>Rows To Adjust</th>
+                  <th>Total Absolute Delta</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for row in adjustment_preview.branch_results %}
+                  <tr>
+                    <td>{{ row.sheet_name }}</td>
+                    <td>{{ row.branch_name }}</td>
+                    <td>{{ row.target_rows }}</td>
+                    <td>{{ row.adjusted_rows }}</td>
+                    <td>{{ row.total_abs_delta }}</td>
+                    <td>{{ row.status }}</td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% endif %}
+
+        <form action="{{ url_for('warehouse_soh_send') }}" method="post" class="form-grid single-column-form" data-confirm-message="This will compare the generated branch target counts with current Cin7 stock and send live adjustment deltas. Continue only after reviewing the generated workbook and source counts." data-warehouse-send-form="true">
+          <input type="hidden" name="job_id" value="{{ diagnostics.job_id if diagnostics else '' }}">
+          <input type="hidden" name="current_stock_file_path" value="{{ adjustment_preview.current_stock_file_path if adjustment_preview else '' }}">
+          <div class="notice-banner info-banner">
+            <strong>Branch map:</strong>
+            {% for key, value in branch_map.items() %}
+              {{ key }} = {{ value }}{% if not loop.last %} | {% endif %}
+            {% endfor %}
+          </div>
+            <div class="field field-wide actions">
+            <button type="submit" {% if not diagnostics or not diagnostics.job_id %}disabled{% endif %}>Push Warehouse SOH Updates to Cin7</button>
+          </div>
+        </form>
+      </section>
+      {% include "_recent_runs.html" %}
+    </main>
+    <script>
+      (() => {
+        const form = document.getElementById('warehouse-generate-form');
+        const overlay = document.getElementById('warehouse-progress-overlay');
+        const bar = document.getElementById('warehouse-progress-bar');
+        const label = document.getElementById('warehouse-progress-label');
+        if (!form || !overlay || !bar || !label) return;
+
+        const stages = [
+          'Getting file from Claredale...',
+          'Getting file from Fleshlight...',
+          'Getting file from Love in Leather...',
+          'Reading Calvista upload...',
+          'Getting Lonbrook file from SFTP...',
+          'Getting Windsor file from FTP...',
+          'Cleaning source rows...',
+          'Building workbook and branch sheets...',
+        ];
+
+        const stepList = document.getElementById('warehouse-progress-steps');
+        const timer = document.getElementById('warehouse-progress-timer');
+
+        form.addEventListener('submit', async (event) => {
+          event.preventDefault();
+          overlay.hidden = false;
+          stepList.innerHTML = '';
+          label.textContent = 'Uploading files and starting job...';
+          bar.style.width = '4%';
+          const startedAt = Date.now();
+          const formatDuration = (seconds) => `${Number(seconds || 0).toFixed(1)}s`;
+          const updateTimer = () => {
+            const elapsed = (Date.now() - startedAt) / 1000;
+            timer.textContent = `Elapsed: ${formatDuration(elapsed)}`;
+          };
+          updateTimer();
+
+          try {
+            const response = await fetch(form.action, {
+              method: 'POST',
+              body: new FormData(form),
+            });
+            const payload = await response.json();
+            if (!response.ok) {
+              throw new Error((payload.errors || [payload.error || 'Warehouse generation failed.']).join(' '));
+            }
+
+            const seenSteps = new Set();
+            const poll = async () => {
+              updateTimer();
+              const statusResponse = await fetch(payload.status_url, { cache: 'no-store' });
+              const statusPayload = await statusResponse.json();
+              if (!statusResponse.ok) {
+                throw new Error(statusPayload.error || 'Could not read warehouse job status.');
+              }
+
+              label.textContent = statusPayload.current_label || 'Working...';
+              bar.style.width = `${statusPayload.percent || 0}%`;
+
+              for (const step of statusPayload.events || []) {
+                const stepKey = `${step.step_number}-${step.label}`;
+                if (seenSteps.has(stepKey)) continue;
+                seenSteps.add(stepKey);
+                const item = document.createElement('li');
+                const detail = step.detail ? ` (${step.detail})` : '';
+                const duration = step.duration_seconds != null ? ` - ${formatDuration(step.duration_seconds)}` : '';
+                item.textContent = `${step.label}${detail}${duration}`;
+                stepList.appendChild(item);
+                stepList.scrollTop = stepList.scrollHeight;
+              }
+
+              if (statusPayload.status === 'completed' && statusPayload.result_url) {
+                updateTimer();
+                window.location.href = statusPayload.result_url;
+                return;
+              }
+              if (statusPayload.status === 'failed') {
+                throw new Error(statusPayload.error || 'Warehouse generation failed.');
+              }
+              window.setTimeout(poll, 700);
+            };
+
+            poll();
+          } catch (error) {
+            overlay.hidden = true;
+            window.alert(error.message || 'Warehouse generation failed.');
+          }
+        });
+      })();
+      (() => {
+        const form = document.querySelector('form[data-warehouse-send-form="true"]');
+        const overlay = document.getElementById('warehouse-send-progress-overlay');
+        const bar = document.getElementById('warehouse-send-progress-bar');
+        const label = document.getElementById('warehouse-send-progress-label');
+        const timer = document.getElementById('warehouse-send-progress-timer');
+        const stepList = document.getElementById('warehouse-send-progress-steps');
+        if (!form || !overlay || !bar || !label || !timer || !stepList) return;
+
+        form.addEventListener('submit', async (event) => {
+          event.preventDefault();
+          overlay.hidden = false;
+          bar.style.width = '4%';
+          stepList.innerHTML = '';
+          label.textContent = 'Getting your update ready...';
+          const startedAt = Date.now();
+          const seenSteps = new Set();
+          const formatDuration = (seconds) => `${Number(seconds || 0).toFixed(1)}s`;
+          const updateTimer = () => {
+            const elapsed = (Date.now() - startedAt) / 1000;
+            timer.textContent = `Elapsed: ${formatDuration(elapsed)}`;
+          };
+          updateTimer();
+
+          try {
+            const response = await fetch(form.action, {
+              method: 'POST',
+              headers: { 'X-Requested-With': 'XMLHttpRequest' },
+              body: new FormData(form),
+            });
+            const payload = await response.json();
+            if (!response.ok) {
+              throw new Error((payload.errors || [payload.error || 'Warehouse Cin7 push failed.']).join(' '));
+            }
+
+            const poll = async () => {
+              updateTimer();
+              const statusResponse = await fetch(payload.status_url, { cache: 'no-store' });
+              const statusPayload = await statusResponse.json();
+              if (!statusResponse.ok) {
+                throw new Error(statusPayload.error || 'Could not read warehouse send status.');
+              }
+              label.textContent = statusPayload.current_label || 'Working...';
+              bar.style.width = `${statusPayload.percent || 0}%`;
+
+              for (const step of statusPayload.events || []) {
+                const stepKey = `${step.step_number || ''}-${step.label}-${step.detail || ''}`;
+                if (seenSteps.has(stepKey)) continue;
+                seenSteps.add(stepKey);
+                const item = document.createElement('li');
+                const detail = step.detail ? ` (${step.detail})` : '';
+                item.textContent = `${step.label}${detail}`;
+                stepList.appendChild(item);
+                stepList.scrollTop = stepList.scrollHeight;
+              }
+
+              if (statusPayload.status === 'completed' && statusPayload.result_url) {
+                window.location.href = statusPayload.result_url;
+                return;
+              }
+              if (statusPayload.status === 'failed') {
+                throw new Error(statusPayload.error || 'Warehouse Cin7 push failed.');
+              }
+              window.setTimeout(poll, 700);
+            };
+
+            poll();
+          } catch (error) {
+            overlay.hidden = true;
+            window.alert(error.message || 'Warehouse Cin7 push failed.');
+          }
+        });
+      })();
+    </script>
+    {% include "_safety_scripts.html" %}
+  </body>
+</html>

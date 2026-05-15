@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Cin7 Tool Suite</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+  </head>
+  <body>
+    <main class="shell dashboard-shell">
+      <section class="hero dashboard-hero">
+        <div class="hero-copy dashboard-hero-copy">
+          <p class="eyebrow">Operations Hub</p>
+          <h1>Cin7 Tool Suite</h1>
+          <p class="intro">
+            One home for reporting, stock movement, supplier ordering, and warehouse support. Open the workflow you need,
+            keep related tools together, and move through the suite without losing context.
+          </p>
+
+          <div class="hero-pills">
+            <span>Shared Cin7 workflows</span>
+            <span>Supplier ordering tools</span>
+            <span>Local network ready</span>
+            <span>Settings and health checks included</span>
+          </div>
+
+          <div class="hero-metrics">
+            <article class="hero-metric">
+              <strong>10</strong>
+              <span>live internal tools</span>
+            </article>
+            <article class="hero-metric">
+              <strong>4</strong>
+              <span>connected workflow groups</span>
+            </article>
+            <article class="hero-metric">
+              <strong>1</strong>
+              <span>shared Cin7 operations hub</span>
+            </article>
+          </div>
+        </div>
+
+        <aside class="hero-card dashboard-overview">
+          <p class="eyebrow">Today’s Workspaces</p>
+          <div class="workspace-stack">
+            <article class="workspace-pill workspace-pill-reporting">
+              <strong>Reporting + Stock Prep</strong>
+              <span>Products Sold, DVD Adjustments, Warehouse SOH Update</span>
+            </article>
+            <article class="workspace-pill workspace-pill-supplier">
+              <strong>Supplier Ordering</strong>
+              <span>Dropship email flow, supplier review queue, browser-assisted ordering</span>
+            </article>
+            <article class="workspace-pill workspace-pill-warehouse">
+              <strong>Warehouse Support</strong>
+              <span>PP Code Lookup, Bin Location Helper, Supplier File Download</span>
+            </article>
+            <article class="workspace-pill workspace-pill-system">
+              <strong>Control Centre</strong>
+              <span>Settings, health checks, shared run history</span>
+            </article>
+          </div>
+        </aside>
+      </section>
+
+      <section class="workspace-grid">
+        <article class="workspace-group workspace-group-reporting">
+          <div class="workspace-heading">
+            <div>
+              <p class="eyebrow">Workflow Group 1</p>
+              <h2>Reporting and Stock Prep</h2>
+            </div>
+            <p class="workspace-copy">
+              The reporting side of the suite. Build operational exports, clean inbound stock data, and prepare warehouse updates before anything gets pushed back into Cin7.
+            </p>
+          </div>
+
+          <div class="workspace-cards">
+            <article class="panel tool-card workspace-tool">
+              <p class="eyebrow">App 1</p>
+              <h3>Products Sold Report Builder</h3>
+              <p class="panel-copy">
+                Generate the cleaned Products Sold Excel report from a Cin7 Sales Report, your Cin7 Stock File export, the saved product export, and the latest Warehouse SOH Update supplier view.
+              </p>
+              <a class="download-link" href="{{ url_for('products_sold') }}">Open App</a>
+            </article>
+
+            <article class="panel tool-card workspace-tool">
+              <p class="eyebrow">App 2</p>
+              <h3>Cin7 DVD Adjustments</h3>
+              <p class="panel-copy">
+                Preview the fixed Google Sheet, clean quantity and SKU values, then send stock adjustments into Cin7 Omni with confirmation.
+              </p>
+              <a class="download-link" href="{{ url_for('cin7_adjustments') }}">Open App</a>
+            </article>
+
+            <article class="panel tool-card workspace-tool">
+              <p class="eyebrow">App 3</p>
+              <h3>Warehouse SOH Update</h3>
+              <p class="panel-copy">
+                Build the warehouse SOH workbook from supplier sources, then review branch-by-branch deltas against an uploaded Cin7 Stock File before pushing live adjustments into Cin7.
+              </p>
+              <a class="download-link" href="{{ url_for('warehouse_soh') }}">Open App</a>
+            </article>
+          </div>
+        </article>
+
+        <article class="workspace-group workspace-group-supplier">
+          <div class="workspace-heading">
+            <div>
+              <p class="eyebrow">Workflow Group 2</p>
+              <h2>Supplier Ordering</h2>
+            </div>
+            <p class="workspace-copy">
+              Use the dashboard to fetch and organise supplier-ready sales orders, then move into the email-driven or browser-assisted ordering flows depending on the supplier.
+            </p>
+          </div>
+
+          <div class="workspace-cards">
+            <article class="panel tool-card workspace-tool">
+              <p class="eyebrow">App 5</p>
+              <h3>Calvista and Claredale Dropship Orders</h3>
+              <p class="panel-copy">
+                Build the email-ready queue for Calvista and Claredale, create Gmail drafts, and send supplier orders from one place.
+              </p>
+              <a class="download-link" href="{{ url_for('dropship_orders') }}">Open App</a>
+            </article>
+
+            <article class="panel tool-card workspace-tool">
+              <p class="eyebrow">App 6</p>
+              <h3>Supplier Ordering Dashboard</h3>
+              <p class="panel-copy">
+                Fetch shared Cin7 supplier orders, match line items, and prepare grouped supplier work before browser-assisted ordering or split planning.
+              </p>
+              <a class="download-link" href="{{ url_for('supplier_orders') }}">Open App</a>
+            </article>
+          </div>
+        </article>
+
+        <article class="workspace-group workspace-group-warehouse">
+          <div class="workspace-heading">
+            <div>
+              <p class="eyebrow">Workflow Group 3</p>
+              <h2>Warehouse Support</h2>
+            </div>
+            <p class="workspace-copy">
+              Quick warehouse-side helpers for lookups, scanning, and supplier file retrieval. These tools support the physical stock flow without getting in the way.
+            </p>
+          </div>
+
+          <div class="workspace-cards">
+            <article class="panel tool-card workspace-tool">
+              <p class="eyebrow">App 4</p>
+              <h3>PP Code Lookup</h3>
+              <p class="panel-copy">
+                Look up PP or warehouse codes by SKU or barcode using the saved master file, one product at a time or in bulk.
+              </p>
+              <a class="download-link" href="{{ url_for('pp_code_lookup') }}">Open App</a>
+            </article>
+
+            <article class="panel tool-card workspace-tool">
+              <p class="eyebrow">App 7</p>
+              <h3>Bin Location Helper</h3>
+              <p class="panel-copy">
+                Scan barcodes, group duplicate scans into quantities, adjust zero-SOH items, and build the tab-separated bin-location text.
+              </p>
+              <a class="download-link" href="{{ url_for('bin_location_helper') }}">Open App</a>
+            </article>
+
+            <article class="panel tool-card workspace-tool">
+              <p class="eyebrow">App 8</p>
+              <h3>Supplier File Download</h3>
+              <p class="panel-copy">
+                Download supplier files from FTP, FTPS, or SFTP using the same connection details you would normally enter in FileZilla.
+              </p>
+              <a class="download-link" href="{{ url_for('supplier_download') }}">Open App</a>
+            </article>
+          </div>
+        </article>
+
+        <article class="workspace-group workspace-group-system">
+          <div class="workspace-heading">
+            <div>
+              <p class="eyebrow">Workflow Group 4</p>
+              <h2>Control Centre</h2>
+            </div>
+            <p class="workspace-copy">
+              Keep the suite healthy and consistent. Manage saved credentials, source files, supplier settings, and pre-flight checks before important operational runs.
+            </p>
+          </div>
+
+          <div class="workspace-cards workspace-cards-system">
+            <article class="panel tool-card workspace-tool">
+              <p class="eyebrow">Settings</p>
+              <h3>Suite Settings</h3>
+              <p class="panel-copy">
+                Update saved Cin7 credentials, ignore lists, Google Sheet sources, supplier URLs, branch names, and warehouse seed files in one place.
+              </p>
+              <a class="download-link" href="{{ url_for('settings') }}">Open Settings</a>
+            </article>
+
+            <article class="panel tool-card workspace-tool">
+              <p class="eyebrow">System</p>
+              <h3>Health Check</h3>
+              <p class="panel-copy">
+                Check saved files, supplier connections, Cin7 credentials, and recent run history before important stock or supplier work.
+              </p>
+              <a class="download-link" href="{{ url_for('health') }}">Open Health Check</a>
+            </article>
+          </div>
+        </article>
+      </section>
+
+      {% include "_recent_runs.html" %}
+    </main>
+  </body>
+</html>

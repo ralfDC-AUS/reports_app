@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Bin Location Helper</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+  </head>
+  <body>
+    <main class="shell wide-shell">
+      <div class="topbar">
+        <a class="secondary-link" href="{{ url_for('dashboard') }}">Back to Main Menu</a>
+      </div>
+
+      {% if errors %}
+        <section class="panel error-panel">
+          <h2>What Needs Fixing</h2>
+          <ul class="flat-list">
+            {% for error in errors %}
+              <li>{{ error }}</li>
+            {% endfor %}
+          </ul>
+        </section>
+      {% endif %}
+
+      {% if send_result %}
+        <section class="panel success-panel">
+          <div class="result-header">
+            <div>
+              <p class="eyebrow">Output Ready</p>
+              <h2>Bin-location text prepared.</h2>
+              <p class="panel-copy success-copy">
+                {{ send_result.adjustment_count }} zero-SOH rows were adjusted before the text was built.
+              </p>
+            </div>
+            {% if output_download_url %}
+              <a class="download-link" href="{{ output_download_url }}">Download Text</a>
+            {% endif %}
+          </div>
+        </section>
+      {% endif %}
+
+      <section class="split-layout">
+        <section class="panel">
+          <p class="eyebrow">App 5</p>
+          <h2>Bin Location Helper</h2>
+          <p class="panel-copy">
+            Paste barcode scans one per line. Duplicate scans become the quantity, and one zone is applied to every product.
+          </p>
+
+          <div class="stats compact-stats">
+            <div class="stat-card"><span class="stat-label">Branch</span><strong>{{ default_branch_name }}</strong></div>
+            <div class="stat-card"><span class="stat-label">Zero-SOH Reason</span><strong>{{ default_adjustment_reason }}</strong></div>
+          </div>
+
+          <form action="{{ url_for('bin_location_helper_preview') }}" method="post" class="form-grid single-column-form">
+            <label class="field field-wide">
+              <span>Scanned barcodes</span>
+              <textarea name="scanned_text" rows="14" required placeholder="Scan or paste one barcode per line">{{ form.scanned_text if form else '' }}</textarea>
+              <small>Each repeated barcode line increases that product's quantity.</small>
+            </label>
+
+            <label class="field field-wide">
+              <span>Zone for all scanned products</span>
+              <input type="text" name="zone" required placeholder="SlatWall_31" value="{{ form.zone if form else '' }}">
+            </label>
+
+            <div class="field field-wide actions">
+              <button type="submit">Preview Scans</button>
+            </div>
+          </form>
+        </section>
+
+        <section class="panel control-panel">
+          <p class="eyebrow">Workflow</p>
+          <h2>What Happens</h2>
+          <ol class="steps compact-list">
+            <li>Group duplicate barcodes into quantities.</li>
+            <li>Look up each barcode in Cin7 stock.</li>
+            <li>Check SOH at {{ default_branch_name }}.</li>
+            <li>Adjust zero-SOH rows using {{ default_adjustment_reason }}.</li>
+            <li>Build the tab-separated text for you to paste into Cin7.</li>
+          </ol>
+
+          <form action="{{ url_for('bin_location_helper_send') }}" method="post" class="form-grid single-column-form" data-confirm-message="This will create live Cin7 adjustments for zero-SOH rows, then build the bin-location text. Continue only after reviewing missing and zero-SOH rows.">
+            <input type="hidden" name="preview_id" value="{{ preview_id or '' }}">
+            <div class="notice-banner warning-banner">
+              <strong>Live Cin7 action:</strong> this button creates stock adjustments for rows with zero SOH, then builds the output text.
+            </div>
+            <div class="field field-wide actions">
+              <button type="submit" {% if not preview_id %}disabled{% endif %}>Create Zero-SOH Adjustment and Build Text</button>
+            </div>
+          </form>
+        </section>
+      </section>
+
+      {% if diagnostics %}
+        <section class="panel">
+          <div class="panel-heading">
+            <div>
+              <p class="eyebrow">Preview</p>
+              <h2>Scanned Products</h2>
+            </div>
+            <p class="panel-copy">
+              {{ diagnostics.total_scans }} scans, {{ diagnostics.unique_barcodes }} unique barcodes, {{ diagnostics.zero_soh_rows }} zero-SOH rows.
+            </p>
+          </div>
+
+          <div class="stats">
+            <div class="stat-card"><span class="stat-label">Ready Rows</span><strong>{{ diagnostics.ready_rows }}</strong></div>
+            <div class="stat-card"><span class="stat-label">Missing in Cin7</span><strong>{{ diagnostics.missing_rows }}</strong></div>
+            <div class="stat-card"><span class="stat-label">Problem Rows</span><strong>{{ diagnostics.problem_rows }}</strong></div>
+            <div class="stat-card"><span class="stat-label">Zone</span><strong>{{ diagnostics.zone }}</strong></div>
+            <div class="stat-card"><span class="stat-label">Branch</span><strong>{{ diagnostics.branch_label }}</strong></div>
+          </div>
+
+          {% if processed_rows %}
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Barcode</th>
+                    <th>Code</th>
+                    <th>Qty</th>
+                    <th>SOH</th>
+                    <th>Zone</th>
+                    <th>Status</th>
+                    <th>Message</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {% for row in processed_rows %}
+                    <tr>
+                      <td>{{ row.barcode }}</td>
+                      <td>{{ row.code }}</td>
+                      <td>{{ row.quantity }}</td>
+                      <td>{{ row.stock_on_hand }}</td>
+                      <td>{{ row.zone }}</td>
+                      <td>{{ row.status }}</td>
+                      <td>{{ row.message }}</td>
+                    </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          {% endif %}
+        </section>
+      {% endif %}
+
+      {% if missing_rows %}
+        <section class="panel error-panel">
+          <div class="panel-heading">
+            <div>
+              <p class="eyebrow">Missing in Cin7</p>
+              <h2>Barcodes Not Found</h2>
+            </div>
+            <p class="panel-copy">
+              These scans were not included in the adjustment or bin-location text.
+            </p>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Barcode</th>
+                  <th>Scanned Qty</th>
+                  <th>Zone</th>
+                  <th>Message</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for row in missing_rows %}
+                  <tr>
+                    <td>{{ row.barcode }}</td>
+                    <td>{{ row.quantity }}</td>
+                    <td>{{ row.zone }}</td>
+                    <td>{{ row.message }}</td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      {% endif %}
+
+      {% if send_result %}
+        <section class="panel">
+          <div class="panel-heading">
+            <div>
+              <p class="eyebrow">Copy Text</p>
+              <h2>Bin Location Transfer Text</h2>
+            </div>
+            <button class="button-secondary" type="button" data-copy-target="#bin-location-output">Copy Text</button>
+          </div>
+          <textarea id="bin-location-output" class="output-text" readonly rows="12">{{ send_result.tsv_text }}</textarea>
+        </section>
+      {% endif %}
+
+      {% include "_recent_runs.html" %}
+    </main>
+    {% include "_safety_scripts.html" %}
+  </body>
+</html>

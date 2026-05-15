@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>PP Code Lookup</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+  </head>
+  <body>
+    <main class="shell wide-shell">
+      <div class="topbar">
+        <a class="secondary-link" href="{{ url_for('dashboard') }}">Back to Main Menu</a>
+      </div>
+
+      {% if diagnostics %}
+        <section class="panel success-panel">
+          <div class="panel-heading">
+            <div>
+              <p class="eyebrow">Lookup Complete</p>
+              <h2>PP code lookup finished.</h2>
+            </div>
+            <a class="secondary-link" href="{{ url_for('pp_code_lookup') }}">New Lookup</a>
+          </div>
+
+          <div class="stats">
+            <div class="stat-card"><span class="stat-label">Queries</span><strong>{{ diagnostics.query_count }}</strong></div>
+            <div class="stat-card"><span class="stat-label">Matched</span><strong>{{ diagnostics.matched_queries }}</strong></div>
+            <div class="stat-card"><span class="stat-label">Unmatched</span><strong>{{ diagnostics.unmatched_queries }}</strong></div>
+            <div class="stat-card"><span class="stat-label">Source Rows Read</span><strong>{{ diagnostics.source_row_count }}</strong></div>
+            <div class="stat-card"><span class="stat-label">Master File</span><strong>{{ diagnostics.master_filename }}</strong></div>
+          </div>
+        </section>
+      {% endif %}
+
+      {% if results %}
+        <section class="panel">
+          <div class="panel-heading">
+            <div>
+              <p class="eyebrow">Results</p>
+            <h2>Lookup Results</h2>
+          </div>
+          {% if download_url %}
+            <a class="download-link" href="{{ download_url }}">Download CSV</a>
+          {% endif %}
+        </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Query</th>
+                  <th>Match Type</th>
+                  <th>SKU</th>
+                  <th>Barcode</th>
+                  <th>Product</th>
+                  <th>PP / Warehouse Code</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for row in results %}
+                <tr>
+                  <td>{{ row.query }}</td>
+                  <td>{{ row.match_type }}</td>
+                  <td>{{ row.sku }}</td>
+                  <td>{{ row.barcode }}</td>
+                  <td>{{ row.product_name }}</td>
+                  <td>{{ row.pp_code }}</td>
+                  <td>{{ row.status }}</td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      {% endif %}
+
+      <section class="hero">
+        <div class="hero-copy">
+          <p class="eyebrow">App 4</p>
+          <h1>PP Code Lookup</h1>
+          <p class="intro">
+            Use the saved PP code master file from Settings, then look up one or many products using either their SKU or barcode. The app will return the matching PP or warehouse code together with the product details it finds.
+          </p>
+          <div class="hero-pills">
+            <span>CSV or Excel</span>
+            <span>SKU or barcode</span>
+            <span>Bulk lookup ready</span>
+          </div>
+        </div>
+
+        <aside class="hero-card">
+          <p class="eyebrow">How It Works</p>
+          <ol class="steps">
+            <li>Save the PP code master file in Settings.</li>
+            <li>Paste one or many SKUs or barcodes.</li>
+            <li>Get the matching PP or warehouse code results instantly.</li>
+          </ol>
+        </aside>
+      </section>
+
+      {% if errors %}
+        <section class="panel error-panel">
+          <h2>What Needs Fixing</h2>
+          <ul class="flat-list">
+            {% for error in errors %}
+            <li>{{ error }}</li>
+            {% endfor %}
+          </ul>
+        </section>
+      {% endif %}
+
+      <section class="panel">
+        <div class="panel-heading">
+          <div>
+            <p class="eyebrow">Lookup</p>
+            <h2>Find PP or Warehouse Codes</h2>
+          </div>
+          <p class="panel-copy">
+            Current saved master file: <strong>{{ master_filename }}</strong>. Paste one product per line and the app checks both SKU and barcode matches automatically.
+          </p>
+        </div>
+
+        <form action="{{ url_for('pp_code_lookup_run') }}" method="post" class="form-grid">
+          <label class="field field-wide">
+            <span>SKUs or Barcodes</span>
+            <textarea name="query_text" rows="10" placeholder="Paste one SKU or barcode per line." required>{{ form.get('query_text', '') if form else '' }}</textarea>
+            <small>Exact matches are checked against SKU first and barcode as well. Multiple lines are supported.</small>
+          </label>
+
+          <div class="field field-wide actions">
+            <button type="submit">Run PP Code Lookup</button>
+          </div>
+        </form>
+
+        <div class="notice-banner info-banner">
+          <strong>Need to change the master file?</strong> Update it from the <a class="guide-link" href="{{ url_for('settings') }}">Settings page</a> and this app will use the new saved file automatically.
+        </div>
+      </section>
+
+      {% include "_recent_runs.html" %}
+    </main>
+  </body>
+</html>

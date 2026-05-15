@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Supplier Order Raw JSON</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+  </head>
+  <body>
+    <main class="shell wide-shell">
+      <div class="topbar">
+        <a class="secondary-link" href="{{ url_for('supplier_orders_detail', order_id=order.id) }}">Back to Order Detail</a>
+      </div>
+
+      <section class="panel">
+        <div class="panel-heading">
+          <div>
+            <p class="eyebrow">Raw JSON</p>
+            <h2>{{ order.cin7_reference or 'Unnamed Order' }}</h2>
+          </div>
+          <p class="panel-copy">
+            This is the full raw Cin7 payload stored before parsing so field mappings can be refined safely.
+          </p>
+        </div>
+        <pre class="output-text" style="min-height: 480px;">{{ order.raw_json }}</pre>
+      </section>
+
+      {% include "_recent_runs.html" %}
+    </main>
+  </body>
+</html>

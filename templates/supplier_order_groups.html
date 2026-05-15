@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Supplier Order Groups</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+  </head>
+  <body>
+    <main class="shell wide-shell">
+      <div class="topbar">
+        <a class="secondary-link" href="{{ url_for('supplier_orders') }}">Back to Supplier Orders</a>
+      </div>
+
+      {% if errors %}
+        <section class="panel error-panel">
+          <h2>What Needs Fixing</h2>
+          <ul class="flat-list">
+            {% for error in errors %}
+            <li>{{ error }}</li>
+            {% endfor %}
+          </ul>
+        </section>
+      {% endif %}
+
+      {% if success_message %}
+        <section class="panel success-panel">
+          <h2>Done</h2>
+          <p class="success-copy">{{ success_message }}</p>
+        </section>
+      {% endif %}
+
+      <section class="panel">
+        <div class="panel-heading">
+          <div>
+            <p class="eyebrow">Automation</p>
+            <h2>Supplier Order Groups</h2>
+          </div>
+          <p class="panel-copy">
+            These groups are derived from matched sales order lines and split by supplier so you can prepare one supplier cart at a time.
+          </p>
+        </div>
+        <div class="inline-actions">
+          <form action="{{ url_for('supplier_order_groups_sync') }}" method="post">
+            <button type="submit">Sync Supplier Groups</button>
+          </form>
+          <a class="secondary-link" href="{{ url_for('supplier_automation_configs') }}">Automation Configs</a>
+          <a class="secondary-link" href="{{ url_for('supplier_automation_docs') }}">Selector Guide</a>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-heading">
+          <div>
+            <p class="eyebrow">Filter</p>
+            <h2>Review Queue</h2>
+          </div>
+        </div>
+        <form method="get" action="{{ url_for('supplier_order_groups') }}" class="form-grid">
+          <label class="field">
+            <span>Search</span>
+            <input type="text" name="search_query" value="{{ group_search_query or '' }}" placeholder="Reference, customer, or supplier">
+          </label>
+          <label class="field">
+            <span>Group Status</span>
+            <select name="status_filter">
+              <option value="">All statuses</option>
+              {% for status_name in group_statuses %}
+                <option value="{{ status_name }}" {% if selected_status_filter == status_name %}selected{% endif %}>
+                  {{ status_name }} ({{ status_totals.get(status_name, 0) }})
+                </option>
+              {% endfor %}
+            </select>
+          </label>
+          <div class="field actions">
+            <button type="submit">Apply Filter</button>
+            <a class="secondary-link" href="{{ url_for('supplier_order_groups') }}">Clear</a>
+          </div>
+        </form>
+      </section>
+
+      <section class="panel">
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Reference</th>
+                <th>Supplier</th>
+                <th>Customer</th>
+                <th>Status</th>
+                <th>Lines</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for group in groups %}
+              <tr>
+                <td>{{ group.reference or '—' }}</td>
+                <td>{{ group.supplier.name if group.supplier else '—' }}</td>
+                <td>{{ group.customer_name or '—' }}</td>
+                <td>{{ group.status }}</td>
+                <td>{{ group.line_count }}</td>
+                <td><a class="table-link" href="{{ url_for('supplier_order_group_detail', group_id=group.id) }}">Open Group</a></td>
+              </tr>
+              {% else %}
+              <tr>
+                <td colspan="6">No supplier groups have been created yet. Sync groups after matching supplier lines.</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      {% include "_recent_runs.html" %}
+    </main>
+  </body>
+</html>

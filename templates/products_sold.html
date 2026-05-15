@@ -1,0 +1,389 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Products Sold Report Builder</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+  </head>
+  <body>
+    <main class="shell">
+      <div id="products-sold-progress-overlay" class="progress-overlay products-sold-progress-overlay" hidden>
+        <div class="progress-card products-sold-progress-card">
+          <p class="eyebrow">Processing</p>
+          <h2>Getting Your Report Ready</h2>
+          <div class="progress-bar-shell">
+            <div id="products-sold-progress-bar" class="progress-bar-fill products-sold-progress-bar"></div>
+          </div>
+          <p id="products-sold-progress-label" class="panel-copy progress-copy">Getting your report ready...</p>
+          <p id="products-sold-progress-timer" class="panel-copy progress-copy">Elapsed: 0.0s</p>
+          <ul id="products-sold-progress-steps" class="flat-list progress-steps"></ul>
+        </div>
+      </div>
+
+      <div class="topbar">
+        <a class="secondary-link" href="{{ url_for('dashboard') }}">Back to Main Menu</a>
+      </div>
+
+      {% if download_url %}
+        <section class="panel success-panel">
+          <div class="result-header">
+            <div>
+              <p class="eyebrow">Generation Complete</p>
+              <h2>Your report is ready.</h2>
+              <p class="panel-copy success-copy">
+                The Excel file has been generated successfully. Download it now, or expand the preview below to inspect the first 50 rows.
+              </p>
+            </div>
+            <a class="download-link" href="{{ download_url }}">Download Excel</a>
+          </div>
+
+          {% if diagnostics %}
+            <div class="stats products-sold-summary">
+              <div class="stat-card"><span class="stat-label">Total Sold Products</span><strong>{{ diagnostics.sales_group_count }}</strong></div>
+              <div class="stat-card"><span class="stat-label">Matched In Stock File</span><strong>{{ diagnostics.matched_soh_count }}</strong></div>
+              <div class="stat-card"><span class="stat-label">Supplier Matches Found</span><strong>{{ diagnostics.warehouse_match_count }}</strong></div>
+              <div class="stat-card"><span class="stat-label">Multiple Supplier Options</span><strong>{{ diagnostics.multi_supplier_count }}</strong></div>
+              <div class="stat-card"><span class="stat-label">SOH At Zero</span><strong>{{ diagnostics.zero_soh_count }}</strong></div>
+              <div class="stat-card"><span class="stat-label">Can Reorder Right Now</span><strong>{{ diagnostics.purchase_ready_zero_soh_count }}</strong></div>
+            </div>
+            <div class="notice-banner info-banner">
+              <strong>Warehouse source:</strong> {{ diagnostics.warehouse_source_name or 'Latest Warehouse SOH Update' }}.
+              <strong> No supplier availability found:</strong> {{ diagnostics.no_supplier_availability_count }} rows.
+            </div>
+          {% endif %}
+
+          {% if diagnostics and not diagnostics.has_soh_matches %}
+            <div class="notice-banner warning-banner">
+              <strong>SOH check:</strong> none of the uploaded Cin7 Stock File codes matched the uploaded sales report codes, so the report will show <strong>0</strong> in the SOH column for all rows.
+            </div>
+          {% elif diagnostics %}
+            <div class="notice-banner info-banner">
+              <strong>SOH check:</strong> matched {{ diagnostics.matched_soh_count }} sales rows against {{ diagnostics.soh_code_count }} uploaded stocktake codes.
+            </div>
+          {% endif %}
+
+          <div class="result-actions">
+            <a class="secondary-link" href="{{ url_for('products_sold') }}">Generate Again</a>
+          </div>
+        </section>
+      {% else %}
+        <section class="hero">
+          <div class="hero-copy">
+            <p class="eyebrow">App 1</p>
+            <h1>Products Sold Report Builder</h1>
+            <p class="intro">
+              Upload the <strong>Cin7 Sales Report</strong>, upload the
+              <strong>Cin7 Stock File</strong>, and generate a fresh Excel report in one pass.
+              The Product Export is saved in Settings.
+            </p>
+            <div class="hero-pills">
+              <span>Excel output</span>
+              <span>CSV supported</span>
+              <span>Verification built in</span>
+            </div>
+          </div>
+
+          <aside class="hero-card">
+            <p class="eyebrow">How It Works</p>
+            <ol class="steps">
+              <li>Upload the Cin7 Sales Report Excel file.</li>
+              <li>Upload the Cin7 Stock File.</li>
+              <li>The app uses the saved Product Export from Settings.</li>
+              <li>Generate and download a new Products Sold workbook.</li>
+            </ol>
+          </aside>
+        </section>
+      {% endif %}
+
+      {% if errors %}
+        <section class="panel error-panel">
+          <h2>What Needs Fixing</h2>
+          <ul class="flat-list">
+            {% for error in errors %}
+              <li>{{ error }}</li>
+            {% endfor %}
+          </ul>
+        </section>
+      {% endif %}
+
+      {% if report_rows %}
+        <section class="panel">
+          {% if diagnostics %}
+            <div class="inline-actions products-sold-legend">
+              <span class="legend-chip legend-chip-amber">SOH is zero but supplier stock is available</span>
+              <span class="legend-chip legend-chip-blue">More than one supplier currently has stock</span>
+            </div>
+          {% endif %}
+          <details class="collapsible-panel preview-panel">
+            <summary>
+              <div>
+                <p class="eyebrow">Preview</p>
+                <h2>First {{ report_rows|length }} rows</h2>
+              </div>
+              <span class="summary-copy">Click to expand the preview table.</span>
+            </summary>
+
+            <div class="table-wrap collapsible-content">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Code</th>
+                    <th>Product</th>
+                    <th>Qty Sold</th>
+                    <th>SOH</th>
+                    <th>Supplier</th>
+                    <th>Barcode</th>
+                    <th>Warehouse Total Stock</th>
+                    <th>Available From</th>
+                    <th>Supplier Stock</th>
+                    <th>Cheapest Supplier</th>
+                    <th>Lowest Cost</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {% for row in report_rows %}
+                    <tr class="{% if row.soh <= 0 and row.available_from != '0' %}preview-row-reorder{% elif ',' in row.available_from %}preview-row-multi-supplier{% endif %}">
+                      <td>{{ row.code }}</td>
+                      <td>{{ row.product }}</td>
+                      <td>{{ row.qty_sold }}</td>
+                      <td>{{ row.soh }}</td>
+                      <td>{{ row.supplier }}</td>
+                      <td>{{ row.barcode }}</td>
+                      <td>{{ row.warehouse_total_stock }}</td>
+                      <td>{{ row.available_from }}</td>
+                      <td>{{ row.supplier_stock }}</td>
+                      <td>{{ row.cheapest_supplier }}</td>
+                      <td>{{ row.lowest_cost }}</td>
+                    </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          </details>
+        </section>
+      {% endif %}
+
+      {% if comparison %}
+        <section class="panel">
+          <p class="eyebrow">Verification</p>
+          <h2>
+            {% if comparison.matches_exactly %}
+              Generated output matches the sample workbook.
+            {% else %}
+              Generated output differs from the sample workbook.
+            {% endif %}
+          </h2>
+          <div class="stats">
+            <div class="stat-card"><span class="stat-label">Generated Rows</span><strong>{{ comparison.generated_count }}</strong></div>
+            <div class="stat-card"><span class="stat-label">Normalized Sample Rows</span><strong>{{ comparison.sample_count }}</strong></div>
+            <div class="stat-card"><span class="stat-label">Raw Sample Rows</span><strong>{{ comparison.raw_sample_count }}</strong></div>
+            <div class="stat-card"><span class="stat-label">Missing Rows</span><strong>{{ comparison.missing_from_generated|length }}</strong></div>
+            <div class="stat-card"><span class="stat-label">Extra Rows</span><strong>{{ comparison.extra_in_generated|length }}</strong></div>
+            <div class="stat-card"><span class="stat-label">Value Mismatches</span><strong>{{ comparison.value_mismatches|length }}</strong></div>
+          </div>
+        </section>
+      {% endif %}
+
+      <section class="panel">
+        <details class="collapsible-panel" {% if not download_url %}open{% endif %}>
+          <summary>
+            <div>
+              <p class="eyebrow">Inputs</p>
+              <h2>Generate a New Report</h2>
+            </div>
+            <span class="summary-copy">
+              {% if download_url %}Expand to upload new files and generate again.{% else %}Add the sales report and SOH data here.{% endif %}
+            </span>
+          </summary>
+
+          <div class="collapsible-content">
+            <form id="products-sold-generate-form" action="{{ url_for('products_sold_generate') }}" method="post" enctype="multipart/form-data" class="form-grid" data-products-sold-generate-form="true">
+              <label class="field field-wide">
+                <span>Cin7 Sales Report</span>
+                <input type="file" name="sheet_file" accept=".xlsx,.xlsm,.xltx,.xltm" required>
+                <small>Upload the sales pivot export workbook.</small>
+              </label>
+              <label class="field field-wide">
+                <span>Cin7 Stock File</span>
+                <input type="file" name="stocktake_file" accept=".csv,.xlsx,.xlsm,.xltx,.xltm" required>
+                <small>Upload the exported stock file. The report reads <strong>Code</strong> from column A and <strong>StockOnHand</strong> from column U.</small>
+              </label>
+              <div class="field field-wide actions">
+                <button type="submit">Generate Report</button>
+              </div>
+            </form>
+          </div>
+        </details>
+      </section>
+
+      <section class="panel">
+        <details class="collapsible-panel" {% if not download_url %}open{% endif %}>
+          <summary>
+            <div>
+              <p class="eyebrow">Rules</p>
+              <h2>Ignored Codes</h2>
+            </div>
+            <span class="summary-copy">View the codes excluded during report generation.</span>
+          </summary>
+          <div class="chip-grid collapsible-content">
+            {% for code in excluded_codes %}
+              <span class="code-chip">{{ code }}</span>
+            {% endfor %}
+          </div>
+        </details>
+      </section>
+
+      <section class="panel">
+        <details class="collapsible-panel" {% if not download_url %}open{% endif %}>
+          <summary>
+            <div>
+              <p class="eyebrow">Cin7 Guide</p>
+              <h2>How to Generate the Required Files</h2>
+            </div>
+            <span class="summary-copy">
+              {% if download_url %}Expand to review the Cin7 export steps again.{% else %}Follow these exact Cin7 export instructions.{% endif %}
+            </span>
+          </summary>
+
+          <div class="guide-grid collapsible-content">
+            <article class="guide-card">
+              <p class="guide-title">Cin7 Sales Report</p>
+              <p class="guide-copy">
+                Generate this from <strong>Cin7 Sales By Product (Created Date)</strong>.
+              </p>
+              <a class="guide-link guide-button" href="https://insights.cin7.com/Reports/PivotGrid?idCustomerAppsLink=1261080&strKey=2#/" target="_blank" rel="noreferrer">
+                Open Cin7 Sales By Product
+              </a>
+              <ol class="steps">
+                <li>Set the start date and end date for the report.</li>
+                <li>Click <strong>Search</strong>.</li>
+                <li>Wait for the page to refresh.</li>
+                <li>Under <strong>Channel/POSRegister</strong>, select only <strong>POS-Kogarah</strong>.</li>
+                <li>At the bottom, click <strong>Export</strong>.</li>
+              </ol>
+              <p class="file-hint">Expected filename starts with <strong>PivotGrid1</strong>.</p>
+            </article>
+
+            <article class="guide-card">
+              <p class="guide-title">Cin7 Product Export</p>
+              <p class="guide-copy">
+                Generate this from <strong>Cin7 Products</strong>.
+              </p>
+              <a class="guide-link guide-button" href="https://go.cin7.com/Cloud/ShoppingCartAdmin/Products/ProductsList.aspx?idWebSite=26507&idCustomerAppsLink=1261046" target="_blank" rel="noreferrer">
+                Open Cin7 Products
+              </a>
+              <ol class="steps">
+                <li>Only update this file in Settings when the Product Export changes.</li>
+                <li>Click <strong>Reset</strong> to clear all current filters.</li>
+                <li>Click <strong>Actions</strong>, then <strong>Export Products</strong>.</li>
+                <li>Tick <strong>Barcode</strong> under <strong>Product Options</strong>.</li>
+                <li>Tick <strong>Supplier</strong> under <strong>Freight and Availability</strong>.</li>
+                <li>Click <strong>Export</strong>, then upload that file in Settings.</li>
+              </ol>
+              <p class="file-hint">The report builder uses the saved Product Export from Settings.</p>
+            </article>
+
+            <article class="guide-card">
+              <p class="guide-title">Cin7 Stock File</p>
+              <p class="guide-copy">
+                Generate this from the <strong>Products</strong> section in Cin7, then upload the exported file into the web app.
+              </p>
+              <a class="guide-link guide-button" href="https://go.cin7.com/Cloud/ShoppingCartAdmin/Products/ProductsList.aspx?idWebSite=26507&idCustomerAppsLink=1261046" target="_blank" rel="noreferrer">
+                Open Cin7 Products
+              </a>
+              <ol class="steps">
+                <li>Go to the <strong>Products</strong> section in Cin7.</li>
+                <li>Click <strong>Actions</strong>.</li>
+                <li>Click <strong>Export Stock</strong>.</li>
+                <li>Wait for the file to finish exporting.</li>
+                <li>Upload that exported file into the web app.</li>
+              </ol>
+              <p class="file-hint">The app reads <strong>Code</strong> from column A and <strong>StockOnHand</strong> from column U.</p>
+            </article>
+          </div>
+        </details>
+      </section>
+
+      {% include "_recent_runs.html" %}
+    </main>
+    <script>
+      (() => {
+        const form = document.querySelector('form[data-products-sold-generate-form="true"]');
+        const overlay = document.getElementById('products-sold-progress-overlay');
+        const bar = document.getElementById('products-sold-progress-bar');
+        const label = document.getElementById('products-sold-progress-label');
+        const timer = document.getElementById('products-sold-progress-timer');
+        const stepList = document.getElementById('products-sold-progress-steps');
+        if (!form || !overlay || !bar || !label || !timer || !stepList) return;
+
+        form.addEventListener('submit', async (event) => {
+          event.preventDefault();
+          overlay.hidden = false;
+          bar.style.width = '4%';
+          stepList.innerHTML = '';
+          label.textContent = 'Getting your report ready...';
+
+          const startedAt = Date.now();
+          const seenSteps = new Set();
+          const formatDuration = (seconds) => `${Number(seconds || 0).toFixed(1)}s`;
+          const updateTimer = () => {
+            const elapsed = (Date.now() - startedAt) / 1000;
+            timer.textContent = `Elapsed: ${formatDuration(elapsed)}`;
+          };
+          updateTimer();
+
+          try {
+            const response = await fetch(form.action, {
+              method: 'POST',
+              headers: { 'X-Requested-With': 'XMLHttpRequest' },
+              body: new FormData(form),
+            });
+            const payload = await response.json();
+            if (!response.ok) {
+              throw new Error((payload.errors || [payload.error || 'Could not generate the Products Sold report.']).join(' '));
+            }
+
+            const poll = async () => {
+              updateTimer();
+              const statusResponse = await fetch(payload.status_url, { cache: 'no-store' });
+              const statusPayload = await statusResponse.json();
+              if (!statusResponse.ok) {
+                throw new Error(statusPayload.error || 'Could not read Products Sold progress.');
+              }
+
+              label.textContent = statusPayload.current_label || 'Getting your report ready...';
+              bar.style.width = `${statusPayload.percent || 0}%`;
+
+              for (const step of statusPayload.events || []) {
+                const stepKey = `${step.step_number || ''}-${step.label}-${step.detail || ''}`;
+                if (seenSteps.has(stepKey)) continue;
+                seenSteps.add(stepKey);
+                const item = document.createElement('li');
+                const detail = step.detail ? ` (${step.detail})` : '';
+                const duration = step.duration_seconds != null ? ` - ${formatDuration(step.duration_seconds)}` : '';
+                item.textContent = `${step.label}${detail}${duration}`;
+                stepList.appendChild(item);
+                stepList.scrollTop = stepList.scrollHeight;
+              }
+
+              if (statusPayload.status === 'completed' && statusPayload.result_url) {
+                window.location.href = statusPayload.result_url;
+                return;
+              }
+              if (statusPayload.status === 'failed') {
+                throw new Error(statusPayload.error || 'Could not generate the Products Sold report.');
+              }
+              window.setTimeout(poll, 700);
+            };
+
+            poll();
+          } catch (error) {
+            overlay.hidden = true;
+            window.alert(error.message || 'Could not generate the Products Sold report.');
+          }
+        });
+      })();
+    </script>
+  </body>
+</html>

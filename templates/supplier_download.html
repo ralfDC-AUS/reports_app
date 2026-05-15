@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Supplier File Download | Cin7 Tool Suite</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+  </head>
+  <body>
+    <main class="shell">
+      <div class="topbar">
+        <a class="secondary-link" href="{{ url_for('dashboard') }}">Back to Main Menu</a>
+        <a class="secondary-link" href="{{ url_for('settings') }}">Settings</a>
+      </div>
+
+      <section class="hero">
+        <div class="hero-copy">
+          <p class="eyebrow">Supplier Files</p>
+          <h1>Supplier File Download</h1>
+          <p class="intro">
+            Download the supplier file you would normally grab through FileZilla, then use the downloaded copy in the rest of the tool suite.
+          </p>
+        </div>
+
+        <aside class="hero-card">
+          <p class="eyebrow">Supported Now</p>
+          <ol class="steps">
+            <li>FTP download</li>
+            <li>FTPS download</li>
+            <li>SFTP download</li>
+            <li>Saved connection defaults from Settings</li>
+            <li>Download link after the file is retrieved</li>
+          </ol>
+        </aside>
+      </section>
+
+      {% if errors %}
+      <section class="panel error-panel">
+        <h2>Download Failed</h2>
+        <ul class="flat-list compact-list">
+          {% for error in errors %}
+          <li>{{ error }}</li>
+          {% endfor %}
+        </ul>
+      </section>
+      {% endif %}
+
+      {% if result %}
+      <section class="panel success-panel">
+        <div class="panel-heading">
+          <div>
+            <p class="eyebrow">Complete</p>
+            <h2>File Downloaded</h2>
+          </div>
+          <a class="download-link" href="{{ download_url }}">Download File</a>
+        </div>
+        <dl class="summary-grid">
+          <div>
+            <dt>Supplier</dt>
+            <dd>{{ result.label }}</dd>
+          </div>
+          <div>
+            <dt>Protocol</dt>
+            <dd>{{ result.protocol }}</dd>
+          </div>
+          <div>
+            <dt>Host</dt>
+            <dd>{{ result.host }}</dd>
+          </div>
+          <div>
+            <dt>Remote Path</dt>
+            <dd>{{ result.remote_path }}</dd>
+          </div>
+          <div>
+            <dt>Size</dt>
+            <dd>{{ result.size_bytes }} bytes</dd>
+          </div>
+        </dl>
+      </section>
+      {% endif %}
+
+      <section class="panel">
+        <div class="panel-heading">
+          <div>
+            <p class="eyebrow">Saved Suppliers</p>
+            <h2>One Click Downloads</h2>
+          </div>
+          <p class="panel-copy">
+            These use the saved connection details from Settings.
+          </p>
+        </div>
+
+        <div class="action-row">
+          {% for key, profile in supplier_profiles.items() %}
+          <form method="post" action="{{ url_for('supplier_download_run') }}">
+            <input type="hidden" name="supplier_key" value="{{ key }}">
+            <button type="submit">Download {{ profile.label }}</button>
+          </form>
+          {% endfor %}
+          <a class="secondary-link" href="{{ url_for('health') }}">Open Health Check</a>
+        </div>
+        {% if latest_supplier_files %}
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Supplier</th>
+                <th>Latest Local File</th>
+                <th>Size</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for key, file in latest_supplier_files.items() %}
+              <tr>
+                <td>{{ supplier_profiles[key].label }}</td>
+                <td>{{ file.filename }}</td>
+                <td>{{ file.size_bytes }} bytes</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% endif %}
+      </section>
+
+      <section class="panel">
+        <div class="panel-heading">
+          <div>
+            <p class="eyebrow">Custom</p>
+            <h2>Download Another File</h2>
+          </div>
+          <p class="panel-copy">
+            Use this for a one-off FileZilla connection without changing Settings.
+          </p>
+        </div>
+
+        <form method="post" action="{{ url_for('supplier_download_run') }}" class="form-grid">
+          <div class="field">
+            <span>Protocol</span>
+            <select name="protocol">
+              {% set active_protocol = form.protocol if form else 'ftp' %}
+              <option value="ftp" {% if active_protocol == 'ftp' %}selected{% endif %}>FTP</option>
+              <option value="ftps" {% if active_protocol == 'ftps' %}selected{% endif %}>FTPS</option>
+              <option value="sftp" {% if active_protocol == 'sftp' %}selected{% endif %}>SFTP</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <span>Host</span>
+            <input type="text" name="host" value="{{ form.host if form else '' }}" placeholder="ftp.supplier.com" required>
+          </div>
+
+          <div class="field">
+            <span>Port</span>
+            <input type="text" name="port" value="{{ form.port if form else '' }}" placeholder="21">
+            <small>Leave blank for the default protocol port.</small>
+          </div>
+
+          <div class="field">
+            <span>Username</span>
+            <input type="text" name="username" value="{{ form.username if form else '' }}">
+          </div>
+
+          <div class="field">
+            <span>Password</span>
+            <input type="password" name="password" value="{{ form.password if form else '' }}">
+          </div>
+
+          <div class="field field-wide">
+            <span>Remote File Path</span>
+            <input type="text" name="remote_path" value="{{ form.remote_path if form else '' }}" placeholder="/folder/file.csv" required>
+            <small>This should be the full path to the file on the supplier server.</small>
+          </div>
+
+          <div class="field field-wide">
+            <span>Downloaded File Name</span>
+            <input type="text" name="local_filename" value="{{ form.local_filename if form else '' }}" placeholder="supplier-stock.csv">
+            <small>Optional. If blank, the app uses the file name from the remote path.</small>
+          </div>
+
+          <div class="field field-wide actions">
+            <button type="submit">Download Supplier File</button>
+          </div>
+        </form>
+      </section>
+      {% include "_recent_runs.html" %}
+    </main>
+  </body>
+</html>

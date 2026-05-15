@@ -1,0 +1,43 @@
+{% if recent_runs %}
+<section class="panel">
+  <details class="collapsible-panel">
+    <summary>
+      <div>
+        <p class="eyebrow">History</p>
+        <h2>Recent Runs</h2>
+      </div>
+      <span class="summary-copy">View recent results and downloads.</span>
+    </summary>
+    <div class="table-wrap collapsible-content">
+      <table>
+        <thead>
+          <tr>
+            <th>Time</th>
+            <th>App</th>
+            <th>Status</th>
+            <th>Summary</th>
+            <th>Downloads</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for run in recent_runs %}
+          <tr>
+            <td>{{ run.display_timestamp or run.timestamp }}</td>
+            <td>{{ run.app_name }}</td>
+            <td><span class="status-badge status-{{ run.status|lower }}">{{ run.status }}</span></td>
+            <td>{{ run.summary }}</td>
+            <td>
+              {% for download in run.downloads %}
+                <a class="table-link" href="{{ download.url }}">{{ download.label }}</a>{% if not loop.last %}<br>{% endif %}
+              {% else %}
+                -
+              {% endfor %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </details>
+</section>
+{% endif %}

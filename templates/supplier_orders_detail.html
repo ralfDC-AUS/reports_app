@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Supplier Order Detail</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+  </head>
+  <body>
+    <main class="shell wide-shell">
+      <div class="topbar">
+        <a class="secondary-link" href="{{ url_for('supplier_orders') }}">Back to Supplier Orders</a>
+      </div>
+
+      {% if success_message %}
+        <section class="panel success-panel">
+          <h2>Done</h2>
+          <p class="success-copy">{{ success_message }}</p>
+        </section>
+      {% endif %}
+
+      <section class="panel">
+        <div class="panel-heading">
+          <div>
+            <p class="eyebrow">Order Detail</p>
+            <h2>{{ order.cin7_reference or 'Unnamed Order' }}</h2>
+          </div>
+          <div class="inline-actions">
+            <a class="download-link" href="{{ url_for('supplier_orders_raw', order_id=order.id) }}">View Raw JSON</a>
+            <form action="{{ url_for('supplier_orders_match_one', order_id=order.id) }}" method="post">
+              <button type="submit">Match This Order</button>
+            </form>
+            <form action="{{ url_for('supplier_orders_split_preview', order_id=order.id) }}" method="post">
+              <input type="hidden" name="status_filter" value="{{ order.selected_status_filter }}">
+              <button class="button-secondary" type="submit">Preview Supplier Split</button>
+            </form>
+            <form action="{{ url_for('supplier_orders_archive', order_id=order.id) }}" method="post">
+              <input type="hidden" name="archive_reason" value="Archived from supplier order detail.">
+              <button class="button-secondary" type="submit">Archive Order</button>
+            </form>
+            <a class="secondary-link" href="{{ url_for('supplier_order_groups') }}">Supplier Groups</a>
+          </div>
+        </div>
+
+        <div class="stats">
+          <div class="stat-card"><span class="stat-label">Shopify External ID</span><strong>{{ order.shopify_external_id or '—' }}</strong></div>
+          <div class="stat-card"><span class="stat-label">Customer</span><strong>{{ order.customer_name or '—' }}</strong></div>
+          <div class="stat-card"><span class="stat-label">Stage</span><strong>{{ order.stage or '—' }}</strong></div>
+          <div class="stat-card"><span class="stat-label">Status</span><strong>{{ order.status or '—' }}</strong></div>
+          <div class="stat-card"><span class="stat-label">Approved</span><strong>{{ 'Yes' if order.is_approved else 'No' }}</strong></div>
+          <div class="stat-card"><span class="stat-label">Updated</span><strong>{{ order.updated_at }}</strong></div>
+        </div>
+
+        <p class="panel-copy" style="margin-top:18px;">{{ order.delivery_address or 'No delivery address captured.' }}</p>
+        <div class="stats" style="margin-top: 18px;">
+          <div class="stat-card"><span class="stat-label">Matched</span><strong>{{ order.matched_line_count }}</strong></div>
+          <div class="stat-card"><span class="stat-label">Manual Review</span><strong>{{ order.manual_review_line_count }}</strong></div>
+          <div class="stat-card"><span class="stat-label">Missing Barcode</span><strong>{{ order.missing_barcode_line_count }}</strong></div>
+          <div class="stat-card"><span class="stat-label">No Supplier Match</span><strong>{{ order.no_supplier_match_line_count }}</strong></div>
+          <div class="stat-card"><span class="stat-label">No Available Supplier</span><strong>{{ order.no_available_supplier_line_count }}</strong></div>
+        </div>
+      </section>
+
+      {% if split_preview %}
+        <section class="panel success-panel">
+          <div class="panel-heading">
+            <div>
+              <p class="eyebrow">Local Only</p>
+              <h2>Supplier Split Preview</h2>
+            </div>
+            <p class="panel-copy">{{ split_preview.note }}</p>
+          </div>
+          <div class="stats">
+            <div class="stat-card"><span class="stat-label">Original Reference</span><strong>{{ split_preview.order_reference }}</strong></div>
+            <div class="stat-card"><span class="stat-label">Original Stage</span><strong>{{ split_preview.original_stage or '—' }}</strong></div>
+            <div class="stat-card"><span class="stat-label">Original Status</span><strong>{{ split_preview.original_status or '—' }}</strong></div>
+            <div class="stat-card"><span class="stat-label">Supplier Groups</span><strong>{{ split_preview.supplier_group_count }}</strong></div>
+          </div>
+
+          <div class="table-wrap" style="margin-top: 18px;">
+            <table>
+              <thead>
+                <tr>
+                  <th>Supplier</th>
+                  <th>Lines</th>
+                  <th>Products</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for group in split_preview.supplier_groups %}
+                  <tr>
+                    <td>{{ group.supplier_name }}</td>
+                    <td>{{ group.line_count }}</td>
+                    <td>
+                      {% for line in group.lines %}
+                        {{ line.product_code or line.barcode }} × {{ line.quantity }}{% if not loop.last %}<br>{% endif %}
+                      {% endfor %}
+                    </td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+
+          <div style="margin-top: 20px;">
+            {% for step in split_preview.steps %}
+              <article class="guide-card">
+                <p class="guide-title">Step {{ loop.index }}: {{ step.from_reference }} → {{ step.new_reference }}</p>
+                <p class="guide-copy">
+                  Keep <strong>{{ step.keep_supplier }}</strong> on <strong>{{ step.from_reference }}</strong>, then backorder <strong>{{ step.backorder_supplier }}</strong> into <strong>{{ step.new_reference }}</strong>.
+                </p>
+                <p class="panel-copy">
+                  After the split, the working assumption would be to restore the new order to:
+                  Stage <strong>{{ step.revert_stage_to or '—' }}</strong> and
+                  Status <strong>{{ step.revert_status_to or '—' }}</strong>.
+                </p>
+                <div class="table-wrap" style="margin-top: 14px;">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Action</th>
+                        <th>Supplier</th>
+                        <th>Product Code</th>
+                        <th>Barcode</th>
+                        <th>QTY</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {% for line in step.keep_lines %}
+                        <tr>
+                          <td>Keep on {{ step.from_reference }}</td>
+                          <td>{{ line.supplier_name }}</td>
+                          <td>{{ line.product_code or '—' }}</td>
+                          <td>{{ line.barcode or '—' }}</td>
+                          <td>{{ line.quantity }}</td>
+                        </tr>
+                      {% endfor %}
+                      {% for line in step.backorder_lines %}
+                        <tr>
+                          <td>Backorder to {{ step.new_reference }}</td>
+                          <td>{{ line.supplier_name }}</td>
+                          <td>{{ line.product_code or '—' }}</td>
+                          <td>{{ line.barcode or '—' }}</td>
+                          <td>{{ line.quantity }}</td>
+                        </tr>
+                      {% endfor %}
+                    </tbody>
+                  </table>
+                </div>
+              </article>
+            {% endfor %}
+          </div>
+        </section>
+      {% endif %}
+
+      <section class="panel">
+        <div class="panel-heading">
+          <div>
+            <p class="eyebrow">Line Items</p>
+            <h2>Extracted Sales Order Lines</h2>
+          </div>
+          <p class="panel-copy">
+            Barcode capture is defensive at this stage and may need refinement once more real Cin7 payloads are reviewed.
+          </p>
+        </div>
+        <form method="get" action="{{ url_for('supplier_orders_detail', order_id=order.id) }}" class="form-grid">
+          <label class="field">
+            <span>Filter Lines By Match Status</span>
+            <select name="status_filter">
+              <option value="">All statuses</option>
+              {% for status_name in order.status_filters %}
+                <option value="{{ status_name }}" {% if order.selected_status_filter == status_name %}selected{% endif %}>
+                  {{ status_name }}
+                </option>
+              {% endfor %}
+            </select>
+          </label>
+          <div class="field actions">
+            <button type="submit">Apply Filter</button>
+            <a class="secondary-link" href="{{ url_for('supplier_orders_detail', order_id=order.id) }}">Clear</a>
+          </div>
+        </form>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Cin7 Line ID</th>
+                <th>Product Code</th>
+                <th>Product Name</th>
+                <th>Barcode</th>
+                <th>Quantity</th>
+                <th>Matched Supplier</th>
+                <th>Supplier SKU</th>
+                <th>Supplier Price</th>
+                <th>Match Status</th>
+                <th>Match Reason</th>
+                <th>Manual Override</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for line in order.filtered_lines %}
+              <tr>
+                <td>{{ line.cin7_line_id or '—' }}</td>
+                <td>{{ line.product_code or '—' }}</td>
+                <td>{{ line.product_name or '—' }}</td>
+                <td>{{ line.barcode or '—' }}</td>
+                <td>{{ line.quantity }}</td>
+                <td>{{ line.matched_supplier.name if line.matched_supplier else '—' }}</td>
+                <td>{{ line.matched_supplier_sku or '—' }}</td>
+                <td>{{ '%.2f'|format(line.matched_supplier_price) if line.matched_supplier_price is not none else '—' }}</td>
+                <td>{{ line.match_status }}</td>
+                <td>
+                  {{ line.match_reason or '—' }}
+                  {% if line.selected_by %}
+                    <br><span class="muted-text">Selected by: {{ line.selected_by }}</span>
+                  {% endif %}
+                </td>
+                <td>
+                  <form action="{{ url_for('supplier_orders_rematch_line', line_id=line.id) }}" method="post" style="margin-bottom: 12px;">
+                    <button type="submit">Rematch Line</button>
+                  </form>
+                  <form action="{{ url_for('supplier_orders_manual_search', line_id=line.id) }}" method="post" class="compact-stack">
+                    <input type="hidden" name="status_filter" value="{{ order.selected_status_filter }}">
+                    <input type="text" name="manual_query" value="{{ manual_search_queries.get(line.id, line.barcode or line.product_code or '') }}" placeholder="Search barcode, SKU, or name">
+                    <button type="submit">Search Supplier Feed</button>
+                  </form>
+                  {% set results = manual_search_results.get(line.id, []) %}
+                  {% if results %}
+                    <form action="{{ url_for('supplier_orders_manual_override', line_id=line.id) }}" method="post" class="compact-stack" style="margin-top: 12px;">
+                      <input type="hidden" name="status_filter" value="{{ order.selected_status_filter }}">
+                      <select name="supplier_feed_item_id">
+                        {% for item in results %}
+                          <option value="{{ item.id }}">
+                            {{ item.supplier.name if item.supplier else 'Unknown supplier' }} | {{ item.supplier_sku or '—' }} | {{ item.barcode or '—' }} | {{ '%.2f'|format(item.display_price) if item.display_price is not none else 'No price' }} | {{ item.display_stock_status or 'No status' }}
+                          </option>
+                        {% endfor %}
+                      </select>
+                      <input type="text" name="notes" placeholder="Optional note">
+                      <button type="submit">Save Manual Override</button>
+                    </form>
+                  {% endif %}
+                </td>
+              </tr>
+              {% else %}
+              <tr>
+                <td colspan="11">No line items were stored for this order.</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      {% include "_recent_runs.html" %}
+    </main>
+  </body>
+</html>

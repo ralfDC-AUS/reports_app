@@ -1,0 +1,320 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Settings | Cin7 Tool Suite</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+  </head>
+  <body>
+    <main class="shell">
+      <div class="topbar">
+        <a class="secondary-link" href="{{ url_for('dashboard') }}">Back to Main Menu</a>
+      </div>
+
+      <section class="hero">
+        <div class="hero-copy">
+          <p class="eyebrow">Settings</p>
+          <h1>Tool Suite Settings</h1>
+          <p class="intro">
+            Manage the shared configuration for the full tool suite in one place. These settings are saved locally on this machine and used automatically the next time each tool runs.
+          </p>
+        </div>
+
+        <aside class="hero-card">
+          <p class="eyebrow">What You Can Update</p>
+          <ol class="steps">
+            <li>Cin7 credentials used by live adjustments</li>
+            <li>Products Sold ignored codes list</li>
+            <li>Products Sold saved Product Export</li>
+            <li>Google Sheet source for DVD adjustments</li>
+            <li>Warehouse supplier URLs, branches, and seed files</li>
+            <li>PP Code Lookup master file</li>
+            <li>Supplier FTP, FTPS, or SFTP download defaults</li>
+          </ol>
+        </aside>
+      </section>
+
+      {% if errors %}
+      <section class="panel error-panel">
+        <h2>Settings Not Saved</h2>
+        <ul class="flat-list compact-list">
+          {% for error in errors %}
+          <li>{{ error }}</li>
+          {% endfor %}
+        </ul>
+      </section>
+      {% endif %}
+
+      {% if success_message %}
+      <section class="panel success-panel">
+        <h2>Settings Saved</h2>
+        <p class="panel-copy success-copy">{{ success_message }}</p>
+      </section>
+      {% endif %}
+
+      <section class="panel">
+        <div class="panel-heading">
+          <div>
+            <p class="eyebrow">Local Config</p>
+            <h2>Update Shared Settings</h2>
+          </div>
+          <p class="panel-copy">
+            Changes here affect all apps immediately. Uploading a saved master or template file here replaces the local copy used by that app.
+          </p>
+        </div>
+
+        <form method="post" enctype="multipart/form-data" class="form-grid">
+          <div class="field">
+            <span>Cin7 API Username</span>
+            <input type="text" name="cin7_api_username" value="{{ cin7_api_username }}" required>
+            <small>Used by the live Cin7 adjustment steps in app #2 and app #3.</small>
+          </div>
+
+          <div class="field">
+            <span>Cin7 Connection Key</span>
+            <input id="cin7-connection-key" type="password" name="cin7_connection_key" value="{{ cin7_connection_key }}" required>
+            <button class="button-secondary slim-button" type="button" data-toggle-password="#cin7-connection-key">Reveal</button>
+            <small>Saved locally on this machine in the tool suite settings file.</small>
+          </div>
+
+          <div class="field field-wide">
+            <span>Products Sold Ignored Codes</span>
+            <textarea name="products_sold_excluded_codes">{{ products_sold_excluded_codes }}</textarea>
+            <small>One code per line. These will be excluded when app #1 generates the Products Sold report.</small>
+          </div>
+
+          <div class="field field-wide">
+            <span>Saved Products Sold Product Export</span>
+            <input type="file" name="products_sold_product_export_file" accept=".csv,.xlsx,.xlsm,.xltx,.xltm">
+            <small>Current file: {{ products_sold_product_export_file_label }}</small>
+          </div>
+
+          <div class="field field-wide">
+            <span>DVD Adjustments Google Sheet URL</span>
+            <input type="text" name="google_sheet_url" value="{{ google_sheet_url }}" required>
+            <small>This powers app #2. The sheet remains embedded in the adjustment app and opened in a new tab for editing.</small>
+          </div>
+
+          <div class="field">
+            <span>Google Sheet GID</span>
+            <input type="text" name="google_sheet_gid" value="{{ google_sheet_gid }}" required>
+            <small>Usually <code>0</code> for the first sheet tab.</small>
+          </div>
+
+          <div class="field">
+            <span>DVD Adjustments Branch Name</span>
+            <input type="text" name="default_branch_name" value="{{ default_branch_name }}" required>
+            <small>The Cin7 branch used by app #2 when sending DVD adjustments.</small>
+          </div>
+
+          <div class="field field-wide">
+            <span>DVD Adjustments Reason</span>
+            <input type="text" name="default_adjustment_reason" value="{{ default_adjustment_reason }}" required>
+            <small>The adjustment reason text posted into Cin7 by app #2.</small>
+          </div>
+
+          <div class="field field-wide">
+            <span>Warehouse Adjustment Reason</span>
+            <input type="text" name="warehouse_adjustment_reason" value="{{ warehouse_adjustment_reason }}" required>
+            <small>The adjustment reason text posted into Cin7 by app #3.</small>
+          </div>
+
+          <div class="field field-wide">
+            <span>Claredale Supplier URL</span>
+            <input type="text" name="warehouse_url_claredale" value="{{ warehouse_url_claredale }}" required>
+          </div>
+
+          <div class="field field-wide">
+            <span>Fleshlight Supplier URL</span>
+            <input type="text" name="warehouse_url_fleshlight" value="{{ warehouse_url_fleshlight }}" required>
+          </div>
+
+          <div class="field field-wide">
+            <span>Love in Leather Supplier URL</span>
+            <input type="text" name="warehouse_url_love_in_leather" value="{{ warehouse_url_love_in_leather }}" required>
+          </div>
+
+          <div class="field">
+            <span>Branch Name for WH</span>
+            <input type="text" name="warehouse_branch_wh" value="{{ warehouse_branch_wh }}" required>
+          </div>
+
+          <div class="field">
+            <span>Branch Name for SOHCal</span>
+            <input type="text" name="warehouse_branch_sohcal" value="{{ warehouse_branch_sohcal }}" required>
+          </div>
+
+          <div class="field">
+            <span>Branch Name for SOHCla</span>
+            <input type="text" name="warehouse_branch_sohcla" value="{{ warehouse_branch_sohcla }}" required>
+          </div>
+
+          <div class="field">
+            <span>Branch Name for SOHLonLIL</span>
+            <input type="text" name="warehouse_branch_sohlonlil" value="{{ warehouse_branch_sohlonlil }}" required>
+          </div>
+
+          <div class="field">
+            <span>Branch Name for SOHWin</span>
+            <input type="text" name="warehouse_branch_sohwin" value="{{ warehouse_branch_sohwin }}" required>
+          </div>
+
+          <div class="field">
+            <span>Saved Warehouse Template</span>
+            <input type="file" name="warehouse_template_file" accept=".xlsx,.xlsm">
+            <small>Current file: {{ warehouse_template_file_label }}</small>
+          </div>
+
+          <div class="field">
+            <span>Saved Warehouse Master Product Export</span>
+            <input type="file" name="warehouse_master_file" accept=".csv,.xlsx">
+            <small>Current file: {{ warehouse_master_file_label }}</small>
+          </div>
+
+          <div class="field field-wide">
+            <span>Saved PP Code Lookup Master File</span>
+            <input type="file" name="pp_lookup_master_file" accept=".csv,.xlsx,.xlsm,.xltx,.xltm">
+            <small>Current file: {{ pp_lookup_master_file_label }}</small>
+          </div>
+
+          <div class="field">
+            <span>Dropship Calvista Recipient</span>
+            <input type="text" name="dropship_calvista_recipient_email" value="{{ dropship_calvista_recipient_email }}" required>
+          </div>
+
+          <div class="field">
+            <span>Dropship Claredale Recipient</span>
+            <input type="text" name="dropship_claredale_recipient_email" value="{{ dropship_claredale_recipient_email }}" required>
+          </div>
+
+          <div class="field">
+            <span>Calvista Email Addressee</span>
+            <input type="text" name="dropship_calvista_addressee_name" value="{{ dropship_calvista_addressee_name }}" required>
+            <small>This is the name used in the greeting line of the Calvista email.</small>
+          </div>
+
+          <div class="field">
+            <span>Claredale Email Addressee</span>
+            <input type="text" name="dropship_claredale_addressee_name" value="{{ dropship_claredale_addressee_name }}" required>
+            <small>This is the name used in the greeting line of the Claredale email.</small>
+          </div>
+
+          <div class="field field-wide">
+            <span>Dropship Email Subject</span>
+            <input type="text" name="dropship_email_subject" value="{{ dropship_email_subject }}" required>
+            <small>This is used for the prepared supplier email drafts in the dropship orders app.</small>
+          </div>
+
+          <div class="field">
+            <span>Dropship Sender Display Name</span>
+            <input type="text" name="dropship_sender_display_name" value="{{ dropship_sender_display_name }}" required>
+            <small>The receiver will see this name while your connected Gmail address still appears underneath.</small>
+          </div>
+
+          <div class="field field-wide">
+            <span>Dropship CC Emails</span>
+            <input type="text" name="dropship_cc_emails" value="{{ dropship_cc_emails }}">
+            <small>Separate multiple email addresses with commas.</small>
+          </div>
+
+          <div class="field">
+            <span>Windsor Protocol</span>
+            <select name="supplier_windsor_protocol">
+              <option value="ftp" {% if supplier_windsor.protocol == 'ftp' %}selected{% endif %}>FTP</option>
+              <option value="ftps" {% if supplier_windsor.protocol == 'ftps' %}selected{% endif %}>FTPS</option>
+              <option value="sftp" {% if supplier_windsor.protocol == 'sftp' %}selected{% endif %}>SFTP</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <span>Windsor Host</span>
+            <input type="text" name="supplier_windsor_host" value="{{ supplier_windsor.host }}">
+          </div>
+
+          <div class="field">
+            <span>Windsor Port</span>
+            <input type="text" name="supplier_windsor_port" value="{{ supplier_windsor.port }}">
+          </div>
+
+          <div class="field">
+            <span>Windsor Username</span>
+            <input type="text" name="supplier_windsor_username" value="{{ supplier_windsor.username }}">
+          </div>
+
+          <div class="field">
+            <span>Windsor Password</span>
+            <input id="supplier-windsor-password" type="password" name="supplier_windsor_password" value="{{ supplier_windsor.password }}">
+            <button class="button-secondary slim-button" type="button" data-toggle-password="#supplier-windsor-password">Reveal</button>
+          </div>
+
+          <div class="field field-wide">
+            <span>Windsor Remote File Path</span>
+            <input type="text" name="supplier_windsor_remote_path" value="{{ supplier_windsor.remote_path }}" placeholder="/folder/file.csv">
+          </div>
+
+          <div class="field field-wide">
+            <span>Windsor Downloaded File Name</span>
+            <input type="text" name="supplier_windsor_local_filename" value="{{ supplier_windsor.local_filename }}" placeholder="supplier-stock.csv">
+          </div>
+
+          <div class="field">
+            <span>Lonbrook Protocol</span>
+            <select name="supplier_lonbrook_protocol">
+              <option value="ftp" {% if supplier_lonbrook.protocol == 'ftp' %}selected{% endif %}>FTP</option>
+              <option value="ftps" {% if supplier_lonbrook.protocol == 'ftps' %}selected{% endif %}>FTPS</option>
+              <option value="sftp" {% if supplier_lonbrook.protocol == 'sftp' %}selected{% endif %}>SFTP</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <span>Lonbrook Host</span>
+            <input type="text" name="supplier_lonbrook_host" value="{{ supplier_lonbrook.host }}">
+          </div>
+
+          <div class="field">
+            <span>Lonbrook Port</span>
+            <input type="text" name="supplier_lonbrook_port" value="{{ supplier_lonbrook.port }}">
+          </div>
+
+          <div class="field">
+            <span>Lonbrook Username</span>
+            <input type="text" name="supplier_lonbrook_username" value="{{ supplier_lonbrook.username }}">
+          </div>
+
+          <div class="field">
+            <span>Lonbrook Password</span>
+            <input id="supplier-lonbrook-password" type="password" name="supplier_lonbrook_password" value="{{ supplier_lonbrook.password }}">
+            <button class="button-secondary slim-button" type="button" data-toggle-password="#supplier-lonbrook-password">Reveal</button>
+          </div>
+
+          <div class="field field-wide">
+            <span>Lonbrook Remote File Path</span>
+            <input type="text" name="supplier_lonbrook_remote_path" value="{{ supplier_lonbrook.remote_path }}" placeholder="/folder/file.csv">
+          </div>
+
+          <div class="field field-wide">
+            <span>Lonbrook Downloaded File Name</span>
+            <input type="text" name="supplier_lonbrook_local_filename" value="{{ supplier_lonbrook.local_filename }}" placeholder="supplier-stock.csv">
+          </div>
+
+          <div class="field field-wide actions">
+            <button type="submit">Save Settings</button>
+          </div>
+        </form>
+      </section>
+      {% include "_recent_runs.html" %}
+    </main>
+    <script>
+      document.querySelectorAll('[data-toggle-password]').forEach((button) => {
+        button.addEventListener('click', () => {
+          const input = document.querySelector(button.dataset.togglePassword);
+          if (!input) return;
+          const hidden = input.type === 'password';
+          input.type = hidden ? 'text' : 'password';
+          button.textContent = hidden ? 'Hide' : 'Reveal';
+        });
+      });
+    </script>
+  </body>
+</html>
